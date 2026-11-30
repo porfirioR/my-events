@@ -137,16 +137,31 @@ export class LoanDetailComponent implements OnInit {
     new InstallmentColumnViewModel('balance', 'loanDetail.balance', 'text-base-content/70'),
   ]);
 
-  protected installmentRows = computed(() => this.installments().map(i => new InstallmentRowViewModel(
-    i.id, i.installmentNumber, i.dueDate, i.totalAmount, i.statusId, i.paidDate,
-    { principal: i.principalAmount, interest: i.interestAmount, balance: i.remainingBalance },
-  )));
+  private accountName = (accountId: number | null | undefined): string | null =>
+    accountId ? this.accountsStore.accountsById().get(accountId)?.name ?? null : null;
+
+  // Cuenta del último pago de cada cuota (para ver dónde entró/salió la plata)
+  private paymentAccountByInstallment = computed(() => {
+    const map = new Map<number, string | null>();
+    this.payments().forEach(p => { if (p.installmentId !== null) map.set(p.installmentId, this.accountName(p.accountId)); });
+    return map;
+  });
+
+  protected installmentRows = computed(() => {
+    const accountByInstallment = this.paymentAccountByInstallment();
+    return this.installments().map(i => new InstallmentRowViewModel(
+      i.id, i.installmentNumber, i.dueDate, i.totalAmount, i.statusId, i.paidDate,
+      { principal: i.principalAmount, interest: i.interestAmount, balance: i.remainingBalance },
+      accountByInstallment.has(i.id) ? accountByInstallment.get(i.id) : undefined,
+    ));
+  });
 
   protected movementItems = computed(() => {
     const numberById = new Map(this.installments().map(i => [i.id, i.installmentNumber]));
     return this.payments().map(p => new MovementViewModel(
       p.id, p.amount, p.paymentDate, p.description, false,
       p.installmentId !== null ? numberById.get(p.installmentId) ?? null : null,
+      this.accountName(p.accountId),
     ));
   });
 

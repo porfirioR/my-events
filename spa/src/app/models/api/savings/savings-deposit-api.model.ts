@@ -6,4 +6,5 @@ export interface SavingsDepositApiModel {
   installmentId: number | null;
   description: string | null;
   movementType: number;
+  accountId: number | null;
 }

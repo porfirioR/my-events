@@ -1302,7 +1302,8 @@
     "accumulated": "Acumulado",
     "noInstallments": "Sin cuotas generadas",
     "noMovements": "Sin movimientos registrados",
-    "linkedToInstallment": "Cuota #{{number}}"
+    "linkedToInstallment": "Cuota #{{number}}",
+    "noAccount": "Sin cuenta"
   },
   "loanDetail": {
     "payAccount": "Cuenta de la que sale la plata",

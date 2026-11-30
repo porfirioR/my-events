@@ -314,14 +314,26 @@ export class SavingsGoalDetailComponent implements OnInit {
     new InstallmentColumnViewModel('accumulated', 'paymentSchedule.accumulated', 'text-base-content/70'),
   ];
 
+  private accountName = (accountId: number | null | undefined): string | null =>
+    accountId ? this.accountsStore.accountsById().get(accountId)?.name ?? null : null;
+
+  // Cuenta del último depósito de cada cuota (para ver de dónde salió la plata)
+  private depositAccountByInstallment = computed(() => {
+    const map = new Map<number, string | null>();
+    this.deposits().forEach(d => { if (d.installmentId !== null) map.set(d.installmentId, this.accountName(d.accountId)); });
+    return map;
+  });
+
   protected installmentRows = computed(() => {
+    const accountByInstallment = this.depositAccountByInstallment();
     let accumulated = 0;
     return [...this.installments()]
       .sort((a, b) => a.installmentNumber - b.installmentNumber)
       .map(i => {
         // Acumulado según el cronograma: las omitidas no suman
         if (i.statusId !== InstallmentStatus.Skipped) accumulated += i.amount;
-        return new InstallmentRowViewModel(i.id, i.installmentNumber, i.dueDate, i.amount, i.statusId, i.paidDate, { accumulated });
+        return new InstallmentRowViewModel(i.id, i.installmentNumber, i.dueDate, i.amount, i.statusId, i.paidDate, { accumulated },
+          accountByInstallment.has(i.id) ? accountByInstallment.get(i.id) : undefined);
       });
   });
 
@@ -331,6 +343,7 @@ export class SavingsGoalDetailComponent implements OnInit {
       d.id, d.amount, d.depositDate, d.description,
       d.movementType === MovementType.Withdrawal,
       d.installmentId !== null ? numberById.get(d.installmentId) ?? null : null,
+      this.accountName(d.accountId),
     ));
   });
 
