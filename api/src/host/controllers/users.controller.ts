@@ -6,7 +6,6 @@ import {
   Logger,
   Post,
   UseGuards,
-  Ip,
 } from '@nestjs/common';
 import { MailManagerService, UserManagerService } from '../../manager/services';
 import {
@@ -19,6 +18,7 @@ import {
 } from '../../manager/models/users';
 import { CreateUserApiRequest } from '../models/users/create-user-api-request';
 import { Public } from '../decorators/public.decorator';
+import { ClientIp } from '../decorators/client-ip.decorator';
 import { PrivateEndpointGuard } from '../guards/private-endpoint.guard';
 import { ForgotPasswordRateLimitGuard } from '../guards/forgot-password-rate-limit.guard';
 import { ResetPasswordRateLimitGuard } from '../guards/reset-password-rate-limit.guard';
@@ -156,7 +156,7 @@ export class UsersController {
   @UseGuards(ForgotPasswordRateLimitGuard)
   async forgotPassword(
     @Body() apiRequest: ForgotPasswordApiRequest,
-    @Ip() ipAddress: string
+    @ClientIp() ipAddress: string | null
   ): Promise<{ message: string }> {
     this.logger.log('UsersController: forgotPassword');
 
@@ -164,7 +164,7 @@ export class UsersController {
       // Intentar generar token
       const { resetToken } = await this.userManagerService.initiateForgotPassword(
         apiRequest.email,
-        ipAddress
+        ipAddress ?? undefined
       );
 
       // Enviar email

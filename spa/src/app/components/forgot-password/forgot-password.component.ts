@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormControl,
@@ -7,7 +7,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ForgotPasswordFormGroup } from '../../models/forms';
 import { AlertService, UserApiService } from '../../services';
 import { ForgotPasswordApiRequest } from '../../models/api';
@@ -31,6 +31,7 @@ export class ForgotPasswordComponent {
   protected formGroup: FormGroup<ForgotPasswordFormGroup>;
   protected showMessage: boolean = false;
   protected isSubmitting = signal<boolean>(false);
+  private translate = inject(TranslateService);
 
   constructor(
     private readonly userApiService: UserApiService,
@@ -54,15 +55,16 @@ export class ForgotPasswordComponent {
       .forgotPassword(new ForgotPasswordApiRequest(email))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response) => {
-          this.alertService.showSuccess(response.message);
+        next: () => {
+          // Mismo mensaje exista o no el email (la API no revela cuál es el caso)
+          this.alertService.showSuccess(this.translate.instant('messages.forgotPasswordSent'));
           this.showMessage = true;
           this.isSubmitting.set(false);
         },
-        error: (e) => {
+        error: () => {
           this.showMessage = false;
           this.isSubmitting.set(false);
-          this.alertService.showError('An error occurred. Please try again.');
+          this.alertService.showError(this.translate.instant('messages.forgotPasswordError'));
         },
       });
   };

@@ -297,6 +297,10 @@
     "passwordMinLength": "Password must be at least {{value}} characters"
   },
   "messages": {
+    "forgotPasswordSent": "If the email is registered, we sent you a link to reset your password. Check your inbox.",
+    "forgotPasswordError": "The link could not be sent. Please try again.",
+    "passwordResetSuccess": "Password reset. You are now signed in.",
+    "passwordResetError": "The link is invalid or has expired. Please request a new one.",
     "transactionCreated": "Transaction created successfully",
     "transactionDeleted": "Transaction deleted successfully",
     "transactionUpdated": "Transaction updated successfully",

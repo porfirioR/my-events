@@ -7,7 +7,6 @@ import { AllExceptionsFilter } from './filters/exception.filter';
 import { ManagerModule } from '../manager/manager.module';
 import { LoginMiddleware } from './middleware/login.middleware';
 import { SignupMiddleware } from './middleware/signup.middleware';
-import { ResetPasswordMiddleware } from './middleware/reset-password.middleware';
 import { PrivateEndpointGuard } from './guards/private-endpoint.guard';
 import { CurrentUserService } from './services/current-user.service';
 import { UsersController } from './controllers/users.controller';
@@ -64,10 +63,6 @@ export class ControllerModule implements NestModule {
     consumer
       .apply(LoginMiddleware)
       .forRoutes({ path: 'users/login', method: RequestMethod.POST });
-
-    consumer
-      .apply(ResetPasswordMiddleware)
-      .forRoutes({ path: 'users/reset-password', method: RequestMethod.POST });
 
     consumer
       .apply(SignupMiddleware)

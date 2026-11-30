@@ -10,7 +10,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AlertService, UserApiService } from '../../services';
 import { ResetPasswordFormGroup } from '../../models/forms';
 import { TextComponent } from '../inputs/text/text.component';
@@ -31,6 +31,7 @@ export class ResetPasswordComponent {
   private activeRoute = inject(ActivatedRoute);
   private userApiService = inject(UserApiService);
   private alertService = inject(AlertService);
+  private translate = inject(TranslateService);
   protected authStore = useAuthStore();
   protected isLoading = this.authStore.loginLoading;
   protected formGroup: FormGroup<ResetPasswordFormGroup>;
@@ -69,12 +70,13 @@ export class ResetPasswordComponent {
     this.userApiService.resetPassword(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (user) => {
         this.authStore.loginSuccess(user.id, user.token, user.email, user.name, user.surname, user.userCollaboratorId, user.isEmailVerified);
-        this.alertService.showSuccess('Password reset successfully! You are now logged in.');
+        this.alertService.showSuccess(this.translate.instant('messages.passwordResetSuccess'));
         this.router.navigate(['']);
       },
-      error: (e) => {
-        this.authStore.loginFailure('Invalid or expired reset token. Please try again.');
-        this.alertService.showError('Invalid or expired reset token. Please request a new one.');
+      error: () => {
+        const message = this.translate.instant('messages.passwordResetError');
+        this.authStore.loginFailure(message);
+        this.alertService.showError(message);
       },
     });
   };
