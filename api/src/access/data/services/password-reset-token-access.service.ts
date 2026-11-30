@@ -4,6 +4,7 @@ import { DbContextService } from './db-context.service';
 import { TableEnum, DatabaseColumns } from '../../../utility/enums';
 import { PasswordResetTokenEntity } from '../entities/password-reset-token.entity';
 import { CreatePasswordResetTokenRequest, PasswordResetTokenAccessModel } from '../../../access/contract/tokens';
+import { TokenGenerator } from '../../../utility/helpers/token-generator.helper';
 
 
 @Injectable()
@@ -18,7 +19,8 @@ export class PasswordResetTokenAccessService extends BaseAccessService {
   public createToken = async ( request: CreatePasswordResetTokenRequest): Promise<PasswordResetTokenAccessModel> => {
     const insertValue: Record<string, any> = {
       [DatabaseColumns.UserId]: request.userId,
-      [DatabaseColumns.Token]: request.token,
+      // Se guarda el hash; el token en claro solo va en el link del email
+      [DatabaseColumns.Token]: TokenGenerator.hashToken(request.token),
       [DatabaseColumns.ExpiresAt]: request.expiresAt.toISOString(),
       [DatabaseColumns.IpAddress]: request.ipAddress || null,
       [DatabaseColumns.CreatedAt]: new Date().toISOString(),
@@ -59,7 +61,7 @@ export class PasswordResetTokenAccessService extends BaseAccessService {
     const { data, error } = await this.dbContext
       .from(TableEnum.PasswordResetTokens)
       .select()
-      .eq(DatabaseColumns.Token, token)
+      .eq(DatabaseColumns.Token, TokenGenerator.hashToken(token))
       .eq(DatabaseColumns.IsUsed, false)
       .single<PasswordResetTokenEntity>();
 

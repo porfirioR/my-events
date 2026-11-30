@@ -40,7 +40,8 @@ export class MailManagerService {
     language?: string
   ): Promise<boolean> => {
     const baseUrl = this.configService.get<string>(SPA_URL);
-    const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
+    // El email va en el link para que el formulario lo traiga cargado
+    const resetLink = `${baseUrl}/reset-password?token=${encodeURIComponent(resetToken)}&email=${encodeURIComponent(email)}`;
 
     await this.mailAccessService.sendForgotPasswordEmail(email, resetLink, EmailTemplateHelper.toLanguage(language));
 

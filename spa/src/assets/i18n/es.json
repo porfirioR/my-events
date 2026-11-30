@@ -297,6 +297,10 @@
     "passwordMinLength": "La contraseña debe tener al menos {{value}} caracteres"
   },
   "messages": {
+    "forgotPasswordSent": "Si el correo está registrado, te enviamos un enlace para restablecer la contraseña. Revisá tu bandeja de entrada.",
+    "forgotPasswordError": "No se pudo enviar el enlace. Intentá de nuevo.",
+    "passwordResetSuccess": "Contraseña restablecida. Ya iniciaste sesión.",
+    "passwordResetError": "El enlace es inválido o venció. Pedí uno nuevo.",
     "transactionCreated": "Transacción creada exitosamente",
     "transactionDeleted": "Transacción eliminada exitosamente",
     "transactionUpdated": "Transacción actualizada exitosamente",

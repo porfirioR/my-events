@@ -9,6 +9,14 @@ export class TokenGenerator {
   }
 
   /**
+   * Hash SHA-256 (hex) de un token: en la base se guarda el hash, el token en claro solo viaja en el email.
+   * Si alguien lee la tabla no puede usar los tokens vigentes.
+   */
+  static hashToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  /**
    * Calcula la fecha de expiración
    */
   static calculateExpiry(hours?: number, days?: number): Date {
