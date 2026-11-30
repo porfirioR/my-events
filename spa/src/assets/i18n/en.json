@@ -1302,7 +1302,8 @@
     "accumulated": "Accumulated",
     "noInstallments": "No installments generated",
     "noMovements": "No movements recorded",
-    "linkedToInstallment": "Installment #{{number}}"
+    "linkedToInstallment": "Installment #{{number}}",
+    "noAccount": "No account"
   },
   "loanDetail": {
     "payAccount": "Account the money comes from",

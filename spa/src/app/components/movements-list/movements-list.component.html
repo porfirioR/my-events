@@ -23,6 +23,9 @@
               <i class="fas fa-link mr-1" aria-hidden="true"></i>{{ 'paymentSchedule.linkedToInstallment' | translate: { number: item.installmentNumber } }}
             </p>
           }
+          <p class="text-xs text-base-content/60">
+            <i class="fas fa-wallet mr-1" aria-hidden="true"></i>{{ item.accountName ?? ('paymentSchedule.noAccount' | translate) }}
+          </p>
         </div>
         <time class="text-xs text-base-content/60 whitespace-nowrap">{{ formatDate(item.date) }}</time>
       </li>

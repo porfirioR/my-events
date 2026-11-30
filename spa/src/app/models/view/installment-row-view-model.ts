@@ -9,6 +9,8 @@ export class InstallmentRowViewModel {
     public paidDate: string | Date | null,
     // Valores de las columnas extra, por key de InstallmentColumnViewModel
     public extra: Partial<Record<string, number>> = {},
+    // Solo cuotas pagadas con movimiento: nombre de la cuenta, o null si se pagó sin cuenta. undefined = no aplica
+    public accountName?: string | null,
   ) { }
 }
 

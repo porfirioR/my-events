@@ -35,6 +35,11 @@
               @if (row.paidDate) {
                 <div class="text-xs text-base-content/50">{{ formatDate(row.paidDate) }}</div>
               }
+              @if (row.accountName !== undefined) {
+                <div class="text-xs text-base-content/50 whitespace-nowrap" [class.italic]="row.accountName === null">
+                  <i class="fas fa-wallet mr-1" aria-hidden="true"></i>{{ row.accountName ?? ('paymentSchedule.noAccount' | translate) }}
+                </div>
+              }
             </td>
             <td>
               @if (isActionable(row)) {
@@ -73,6 +78,11 @@
             </span>
             @if (row.paidDate) {
               <div class="text-xs text-base-content/50">{{ formatDate(row.paidDate) }}</div>
+            }
+            @if (row.accountName !== undefined) {
+              <div class="text-xs text-base-content/50 whitespace-nowrap" [class.italic]="row.accountName === null">
+                <i class="fas fa-wallet mr-1" aria-hidden="true"></i>{{ row.accountName ?? ('paymentSchedule.noAccount' | translate) }}
+              </div>
             }
           </div>
         </div>

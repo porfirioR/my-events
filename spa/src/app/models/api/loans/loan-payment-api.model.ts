@@ -6,5 +6,6 @@ export class LoanPaymentApiModel {
     public amount: number,
     public description: string | null,
     public paymentDate: string,
+    public accountId: number | null = null,
   ) {}
 }
