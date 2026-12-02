@@ -8,6 +8,9 @@ import {
 } from '../../contract/savings';
 import { SavingsDepositEntity } from '../entities';
 
+// Supabase devuelve como máximo 1000 filas por consulta
+const PAGE_SIZE = 1000;
+
 @Injectable()
 export class SavingsDepositAccessService
   extends BaseAccessService
@@ -52,6 +55,23 @@ export class SavingsDepositAccessService
 
     if (error) throw new InternalServerErrorException(error.message);
     return data?.map(this.mapEntityToAccessModel) || [];
+  };
+
+  public getBySavingsGoalIds = async (savingsGoalIds: number[]): Promise<SavingsDepositAccessModel[]> => {
+    if (savingsGoalIds.length === 0) return [];
+    const result: SavingsDepositAccessModel[] = [];
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await this.dbContext
+        .from(TableEnum.SavingsDeposits)
+        .select(DatabaseColumns.All)
+        .in(DatabaseColumns.SavingsGoalId, savingsGoalIds)
+        .order(DatabaseColumns.EntityId, { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) throw new InternalServerErrorException(error.message);
+      result.push(...(data ?? []).map(this.mapEntityToAccessModel));
+      if (!data || data.length < PAGE_SIZE) return result;
+    }
   };
 
   public getByInstallmentId = async (installmentId: number): Promise<SavingsDepositAccessModel[]> => {

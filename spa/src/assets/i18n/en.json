@@ -347,6 +347,20 @@
     "newAccount": "New account",
     "updateBalances": "Monthly balances"
   },
+  "netWorthHistory": {
+    "title": "Net worth over time",
+    "subtitle": "Last 12 months, using the balances at each month end",
+    "total": "Net worth",
+    "liquid": "Liquid",
+    "debts": "Debts",
+    "month": "Month",
+    "showTable": "Show as table",
+    "hideTable": "Hide table",
+    "empty": "There is no data yet to show the evolution.",
+    "loadError": "Could not load the net worth history.",
+    "noBalancesBefore": "Before {{month}} no account balances were loaded: those months only include savings and loans.",
+    "chartSummary": "Net worth from {{from}} to {{to}}. Current net worth: {{total}}. Use the arrow keys to move through the months."
+  },
   "netWorth": {
     "title": "Net worth",
     "balancesAsOf": "Account balances as of {{month}}",

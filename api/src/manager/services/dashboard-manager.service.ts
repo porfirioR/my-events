@@ -9,7 +9,7 @@ import {
 } from '../../utility/constants/injection-tokens.const';
 import { IDashboardAccessService } from '../../access/contract/dashboard';
 import { IAccountAccessService, IAccountBalanceSnapshotAccessService, AccountBalanceSnapshotAccessModel } from '../../access/contract/accounts';
-import { ISavingsGoalAccessService, ISavingsInstallmentAccessService } from '../../access/contract/savings';
+import { ISavingsDepositAccessService, ISavingsGoalAccessService, ISavingsInstallmentAccessService } from '../../access/contract/savings';
 import { IUserFinancialSettingsAccessService, UpsertUserFinancialSettingsAccessRequest, UserFinancialSettingsAccessModel } from '../../access/contract/financial-settings';
 import { ILoanAccessService, ILoanInstallmentAccessService, LoanAccessModel } from '../../access/contract/loans';
 import { IFinancialInstitutionAccessService } from '../../access/contract/financial-institutions';
@@ -24,14 +24,20 @@ import {
   MaturityCalendarHelper,
   MyMoneyCashflowHelper,
   NetWorthCalculatorHelper,
+  NetWorthHistoryHelper,
 } from '../../utility/helpers';
 import { LoanDirection, NetWorthLiquidity } from '../../utility/enums';
 import { DashboardSummaryModel } from '../models/dashboard/dashboard-summary.model';
 import { NetWorthCurrencyModel, NetWorthInstitutionModel, NetWorthItemModel, NetWorthSummaryModel } from '../models/dashboard/net-worth-summary.model';
+import { NetWorthHistoryCurrencyModel, NetWorthHistoryModel, NetWorthHistoryPointModel } from '../models/dashboard/net-worth-history.model';
 import { MaturityCalendarModel, MaturityEventModel, MaturityMonthModel } from '../models/dashboard/maturity-calendar.model';
 import { DebtsLoanModel, DebtsOverviewModel } from '../models/dashboard/debts-overview.model';
 import { FinancialHealthModel, FinancialSettingsModel, HealthIndicatorModel, HealthThresholdsModel } from '../models/dashboard/financial-health.model';
 import { UpsertFinancialSettingsRequest } from '../models/dashboard/upsert-financial-settings-request';
+
+// Meses del gráfico de evolución del patrimonio (#229): por defecto 12, como máximo 36
+const NET_WORTH_HISTORY_DEFAULT_MONTHS = 12;
+const NET_WORTH_HISTORY_MAX_MONTHS = 36;
 
 // Meses que muestra el calendario de vencimientos (desde el actual)
 const MATURITY_CALENDAR_MONTHS = 12;
@@ -63,6 +69,9 @@ export class DashboardManagerService {
 
     @Inject(SAVINGS_TOKENS.INSTALLMENT_ACCESS_SERVICE)
     private readonly savingsInstallmentAccessService: ISavingsInstallmentAccessService,
+
+    @Inject(SAVINGS_TOKENS.DEPOSIT_ACCESS_SERVICE)
+    private readonly savingsDepositAccessService: ISavingsDepositAccessService,
 
     @Inject(DASHBOARD_TOKENS.FINANCIAL_SETTINGS_ACCESS_SERVICE)
     private readonly financialSettingsAccessService: IUserFinancialSettingsAccessService,
@@ -170,6 +179,66 @@ export class DashboardManagerService {
       )),
       lastSnapshotDate,
       activeAccounts.length - accountsWithBalance.length,
+    );
+  };
+
+  // Evolución del patrimonio mes a mes (#229): los últimos `months` meses hasta el de today, con los saldos de cada fecha.
+  // Mismas cuentas que el patrimonio actual (las activas), así el último punto coincide con el dashboard
+  public getNetWorthHistory = async (userId: number, today: string, months?: number): Promise<NetWorthHistoryModel> => {
+    const count = Math.min(Math.max(Math.trunc(months ?? NET_WORTH_HISTORY_DEFAULT_MONTHS) || NET_WORTH_HISTORY_DEFAULT_MONTHS, 1), NET_WORTH_HISTORY_MAX_MONTHS);
+    const [accounts, savingsGoals, loans] = await Promise.all([
+      this.accountAccessService.getAll(userId),
+      this.savingsGoalAccessService.getAll(userId),
+      this.loanAccessService.getAll(userId),
+    ]);
+    const activeAccounts = accounts.filter(a => a.isActive);
+    const [snapshots, deposits, paidInstallments] = await Promise.all([
+      this.balanceSnapshotAccessService.getByAccountIds(activeAccounts.map(a => a.id), null, null),
+      this.savingsDepositAccessService.getBySavingsGoalIds(savingsGoals.map(g => g.id)),
+      this.loanInstallmentAccessService.getPaidByLoanIds(loans.map(l => l.id)),
+    ]);
+
+    const currencies = NetWorthHistoryHelper.build({
+      months: NetWorthHistoryHelper.lastMonths(today, count),
+      today,
+      accounts: activeAccounts.map(a => ({ id: a.id, name: a.name, institutionId: a.institutionId, currencyId: a.currencyId })),
+      snapshots: snapshots.map(s => ({ accountId: s.accountId, snapshotDate: s.snapshotDate, balance: s.balance })),
+      savings: savingsGoals.map(g => ({
+        id: g.id,
+        name: g.name,
+        institutionId: g.institutionId,
+        currencyId: g.currencyId,
+        progressionTypeId: g.progressionTypeId,
+        statusId: g.statusId,
+        payoutDate: this.toDateKey(g.payoutDate),
+      })),
+      deposits: deposits.map(d => ({ savingsGoalId: d.savingsGoalId, date: this.toDateKey(d.depositDate), amount: d.amount, movementType: d.movementType })),
+      // En préstamos la entidad es loanEntityId
+      loans: loans.map(l => ({
+        id: l.id,
+        name: l.name,
+        institutionId: l.loanEntityId,
+        currencyId: l.currencyId,
+        direction: l.direction,
+        statusId: l.statusId,
+        principalAmount: l.principalAmount,
+        startDate: this.toDateKey(l.startDate),
+      })),
+      // Una cuota pagada sin fecha de pago cuenta desde su vencimiento
+      paidInstallments: paidInstallments.map(i => ({
+        loanId: i.loanId,
+        paidDate: this.toDateKey(i.paidDate ?? i.dueDate) ?? '',
+        principalAmount: i.principalAmount,
+      })),
+    });
+
+    const firstBalanceMonth = snapshots.map(s => s.snapshotDate).sort()[0]?.slice(0, 7) ?? null;
+    return new NetWorthHistoryModel(
+      currencies.map(c => new NetWorthHistoryCurrencyModel(
+        c.currencyId,
+        c.points.map(p => new NetWorthHistoryPointModel(p.month, p.total, p.assets, p.liabilities, p.liquid)),
+      )),
+      firstBalanceMonth,
     );
   };
 

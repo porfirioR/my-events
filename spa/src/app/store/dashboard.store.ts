@@ -4,6 +4,7 @@ import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { pipe, tap, switchMap, catchError, of } from 'rxjs';
 import { DashboardSummaryApiModel } from '../models/api/dashboard/dashboard-summary-api.model';
 import { NetWorthSummaryApiModel } from '../models/api/dashboard/net-worth-summary-api.model';
+import { NetWorthHistoryApiModel } from '../models/api/dashboard/net-worth-history-api.model';
 import { MaturityCalendarApiModel } from '../models/api/dashboard/maturity-calendar-api.model';
 import { DebtsOverviewApiModel } from '../models/api/dashboard/debts-overview-api.model';
 import { FinancialHealthApiModel, FinancialSettingsApiModel, UpsertFinancialSettingsApiRequest } from '../models/api/dashboard/financial-health-api.model';
@@ -17,6 +18,9 @@ export interface DashboardState {
   netWorth: NetWorthSummaryApiModel | null;
   isNetWorthLoading: boolean;
   netWorthError: string | null;
+  netWorthHistory: NetWorthHistoryApiModel | null;
+  isNetWorthHistoryLoading: boolean;
+  netWorthHistoryError: string | null;
   maturities: MaturityCalendarApiModel | null;
   isMaturitiesLoading: boolean;
   maturitiesError: string | null;
@@ -36,6 +40,9 @@ const initialState: DashboardState = {
   netWorth: null,
   isNetWorthLoading: false,
   netWorthError: null,
+  netWorthHistory: null,
+  isNetWorthHistoryLoading: false,
+  netWorthHistoryError: null,
   maturities: null,
   isMaturitiesLoading: false,
   maturitiesError: null,
@@ -126,6 +133,22 @@ export const DashboardStore = signalStore(
       )
     ),
 
+    // Evolución del patrimonio (#229): igual que el patrimonio, sin caché y sin loading global
+    loadNetWorthHistory: rxMethod<number>(
+      pipe(
+        tap(() => patchState(store, { isNetWorthHistoryLoading: true, netWorthHistoryError: null })),
+        switchMap(months =>
+          dashboardApiService.getNetWorthHistory(localToday(), months).pipe(
+            tap(netWorthHistory => patchState(store, { netWorthHistory, isNetWorthHistoryLoading: false })),
+            catchError(() => {
+              patchState(store, { netWorthHistoryError: 'Failed to load net worth history', isNetWorthHistoryLoading: false });
+              return of(null);
+            })
+          )
+        )
+      )
+    ),
+
     // Igual que el patrimonio: sin caché y sin loading global (se muestra el último dato mientras se actualiza)
     loadMaturities: rxMethod<void>(
       pipe(
@@ -203,7 +226,7 @@ export const DashboardStore = signalStore(
       );
     },
 
-    clearFinancialData: () => patchState(store, { netWorth: null, netWorthError: null, maturities: null, maturitiesError: null, debts: null, debtsError: null, health: null, healthError: null, financialSettings: null }),
+    clearFinancialData: () => patchState(store, { netWorth: null, netWorthError: null, netWorthHistory: null, netWorthHistoryError: null, maturities: null, maturitiesError: null, debts: null, debtsError: null, health: null, healthError: null, financialSettings: null }),
   }))
 );
 

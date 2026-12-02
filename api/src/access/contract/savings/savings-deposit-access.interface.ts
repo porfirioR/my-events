@@ -24,6 +24,12 @@ export interface ISavingsDepositAccessService {
   getBySavingsGoalId(savingsGoalId: number): Promise<SavingsDepositAccessModel[]>;
 
   /**
+   * Depósitos y retiros de varios objetivos (paginado, sin el límite de 1000 filas de Supabase).
+   * Para reconstruir el monto de cada ahorro mes a mes (#229)
+   */
+  getBySavingsGoalIds(savingsGoalIds: number[]): Promise<SavingsDepositAccessModel[]>;
+
+  /**
    * Obtiene depósitos asociados a una cuota específica
    * @param installmentId - ID de la cuota
    * @returns Promise con lista de depósitos

@@ -1,0 +1,151 @@
+<section aria-labelledby="net-worth-history-heading" class="bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5">
+  <header class="flex items-start justify-between flex-wrap gap-3">
+    <div class="flex-1 min-w-48">
+      <h2 id="net-worth-history-heading" class="text-base font-semibold text-base-content flex items-center gap-2">
+        <i class="fas fa-chart-line text-primary" aria-hidden="true"></i>
+        {{ 'netWorthHistory.title' | translate }}
+      </h2>
+      <p class="text-xs text-base-content/60 mt-1">{{ 'netWorthHistory.subtitle' | translate }}</p>
+    </div>
+
+    @if (currencies().length > 1) {
+      <div class="btn-group" role="group" [attr.aria-label]="'netWorth.currency' | translate">
+        @for (currency of currencies(); track currency.currencyId) {
+          <button type="button" class="btn btn-sm"
+            [ngClass]="{'btn-active': currency.currencyId === current()?.currencyId}"
+            (click)="selectCurrency(currency.currencyId)">
+            {{ getCurrencyCode(currency.currencyId) }}
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (isLoading()) {
+    <div class="skeleton h-60 w-full rounded-xl mt-5"></div>
+  } @else if (hasError()) {
+    <div class="flex flex-wrap items-center gap-3 mt-5 text-sm text-error">
+      <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{ 'netWorthHistory.loadError' | translate }}</span>
+      <button type="button" class="btn btn-sm btn-ghost" (click)="reload()">
+        <i class="fas fa-rotate-right mr-1" aria-hidden="true"></i>{{ 'netWorth.retry' | translate }}
+      </button>
+    </div>
+  } @else if (!current() || isEmpty()) {
+    <p class="text-sm text-base-content/60 text-center py-8">{{ 'netWorthHistory.empty' | translate }}</p>
+  } @else {
+    <!-- Leyenda: el nombre de cada serie nunca depende solo del color (deudas va punteada) -->
+    <ul class="flex flex-wrap gap-x-5 gap-y-1 mt-4 text-xs text-base-content/70" role="list">
+      @for (s of series; track s.key) {
+        <li class="flex items-center gap-2">
+          <svg width="20" height="8" aria-hidden="true">
+            <line x1="1" y1="4" x2="19" y2="4" class="legend-line {{ s.colorClass }}" [class.dashed]="s.dashed" />
+          </svg>
+          {{ s.label | translate }}
+        </li>
+      }
+    </ul>
+
+    <div #plot class="relative mt-2 select-none">
+      @if (width() > 0) {
+        <svg [attr.width]="width()" [attr.height]="height" class="block outline-none rounded-lg focus-visible:ring-2 focus-visible:ring-primary"
+          role="img" [attr.aria-label]="summary()" tabindex="0"
+          (pointermove)="onPointerMove($event)" (pointerleave)="onPointerLeave()" (keydown)="onKeydown($event)" (blur)="onPointerLeave()">
+
+          <!-- Meses sin saldos de cuentas cargados: se marcan para que el salto no parezca real -->
+          @if (firstBalanceIndex() > 0) {
+            <rect class="no-balances" [attr.x]="margin.left" [attr.y]="margin.top"
+              [attr.width]="(firstBalanceIndex() < points().length ? (x(firstBalanceIndex() - 1) + x(firstBalanceIndex())) / 2 : x(points().length - 1)) - margin.left"
+              [attr.height]="height - margin.top - margin.bottom" />
+          }
+
+          <!-- Grilla y eje Y -->
+          @for (tick of yTicks(); track tick) {
+            <line class="grid-line" [class.zero-line]="tick === 0"
+              [attr.x1]="margin.left" [attr.x2]="width() - margin.right" [attr.y1]="y(tick)" [attr.y2]="y(tick)" />
+            <text class="axis-label" text-anchor="end" dominant-baseline="middle" [attr.x]="margin.left - 8" [attr.y]="y(tick)">
+              {{ formatAxis(tick) }}
+            </text>
+          }
+
+          <!-- Eje X -->
+          @for (l of xLabels(); track l.index) {
+            <text class="axis-label" text-anchor="middle" [attr.x]="l.x" [attr.y]="height - 8">{{ l.label }}</text>
+          }
+
+          <!-- Series -->
+          @for (p of paths(); track p.key) {
+            <path class="series-line {{ p.colorClass }}" [class.dashed]="p.dashed" [attr.d]="p.d" />
+          }
+
+          <!-- Hover: línea vertical y un punto por serie -->
+          @if (hovered(); as h) {
+            <line class="crosshair" [attr.x1]="h.x" [attr.x2]="h.x" [attr.y1]="margin.top" [attr.y2]="height - margin.bottom" />
+            @for (m of h.markers; track m.colorClass) {
+              <circle class="marker {{ m.colorClass }}" [attr.cx]="h.x" [attr.cy]="m.cy" r="4" />
+            }
+          }
+        </svg>
+
+        @if (hovered(); as h) {
+          <div class="tooltip-card absolute top-2 pointer-events-none rounded-lg border border-base-300 bg-base-100 shadow-md px-3 py-2 text-xs min-w-44"
+            [style.left.px]="h.alignRight ? null : h.x + 12"
+            [style.right.px]="h.alignRight ? width() - h.x + 12 : null"
+            role="status">
+            <p class="font-semibold text-base-content mb-1 capitalize">{{ h.label }}</p>
+            <dl class="space-y-0.5">
+              @for (s of series; track s.key) {
+                <div class="flex items-center justify-between gap-3">
+                  <dt class="flex items-center gap-1.5 text-base-content/70">
+                    <span class="swatch {{ s.colorClass }}" aria-hidden="true"></span>{{ s.label | translate }}
+                  </dt>
+                  <dd class="font-medium text-base-content tabular-nums">{{ formatCurrency(h.point[s.key]) }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        }
+      }
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
+      @if (firstBalanceIndex() > 0) {
+        <p class="text-xs text-base-content/60 flex items-center gap-1.5">
+          <span class="no-balances-swatch" aria-hidden="true"></span>
+          {{ 'netWorthHistory.noBalancesBefore' | translate: { month: formatMonth(history()!.firstBalanceMonth ?? points()[0].month, 'long') } }}
+        </p>
+      } @else {
+        <span></span>
+      }
+      <button type="button" class="btn btn-xs btn-ghost" (click)="toggleTable()" [attr.aria-expanded]="showTable()">
+        <i class="fas fa-table mr-1" aria-hidden="true"></i>
+        {{ (showTable() ? 'netWorthHistory.hideTable' : 'netWorthHistory.showTable') | translate }}
+      </button>
+    </div>
+
+    @if (showTable()) {
+      <div class="overflow-x-auto mt-2 rounded-xl border border-base-300/60">
+        <table class="table table-sm w-full">
+          <thead>
+            <tr>
+              <th>{{ 'netWorthHistory.month' | translate }}</th>
+              @for (s of series; track s.key) {
+                <th class="text-right">{{ s.label | translate }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of points(); track p.month) {
+              <tr>
+                <td class="capitalize whitespace-nowrap">{{ formatMonth(p.month, 'long') }}</td>
+                <td class="text-right tabular-nums" [class.text-error]="p.total < 0">{{ formatCurrency(p.total) }}</td>
+                <td class="text-right tabular-nums">{{ formatCurrency(p.liquid) }}</td>
+                <td class="text-right tabular-nums">{{ formatCurrency(p.liabilities) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>
