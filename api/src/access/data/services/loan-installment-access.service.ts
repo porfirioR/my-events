@@ -8,6 +8,9 @@ import {
 } from '../../contract/loans';
 import { LoanInstallmentEntity } from '../entities/loan-installment.entity';
 
+// Supabase devuelve como máximo 1000 filas por consulta
+const PAGE_SIZE = 1000;
+
 @Injectable()
 export class LoanInstallmentAccessService extends BaseAccessService implements ILoanInstallmentAccessService {
   constructor(dbContextService: DbContextService) {
@@ -58,6 +61,24 @@ export class LoanInstallmentAccessService extends BaseAccessService implements I
 
     if (error) throw new InternalServerErrorException(error.message);
     return (data as LoanInstallmentEntity[] ?? []).map(this.mapEntityToModel);
+  };
+
+  public getPaidByLoanIds = async (loanIds: number[]): Promise<LoanInstallmentAccessModel[]> => {
+    if (loanIds.length === 0) return [];
+    const result: LoanInstallmentAccessModel[] = [];
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await this.dbContext
+        .from(TableEnum.LoanInstallments)
+        .select('*')
+        .in('loanid', loanIds)
+        .eq('statusid', 2)
+        .order('id', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) throw new InternalServerErrorException(error.message);
+      result.push(...(data as LoanInstallmentEntity[] ?? []).map(this.mapEntityToModel));
+      if (!data || data.length < PAGE_SIZE) return result;
+    }
   };
 
   public getDueBetweenByLoanIds = async (loanIds: number[], from: string, to: string): Promise<LoanInstallmentAccessModel[]> => {

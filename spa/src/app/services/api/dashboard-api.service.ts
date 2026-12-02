@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { DashboardSummaryApiModel } from '../../models/api/dashboard/dashboard-summary-api.model';
 import { NetWorthSummaryApiModel } from '../../models/api/dashboard/net-worth-summary-api.model';
+import { NetWorthHistoryApiModel } from '../../models/api/dashboard/net-worth-history-api.model';
 import { MaturityCalendarApiModel } from '../../models/api/dashboard/maturity-calendar-api.model';
 import { DebtsOverviewApiModel } from '../../models/api/dashboard/debts-overview-api.model';
 import { FinancialHealthApiModel, FinancialSettingsApiModel, UpsertFinancialSettingsApiRequest } from '../../models/api/dashboard/financial-health-api.model';
@@ -18,6 +19,10 @@ export class DashboardApiService {
 
   getNetWorth = (): Observable<NetWorthSummaryApiModel> =>
     this.httpClient.get<NetWorthSummaryApiModel>(`${this.section}/net-worth`);
+
+  // Evolución mes a mes (#229): los últimos months meses hasta el de today
+  getNetWorthHistory = (today: string, months: number): Observable<NetWorthHistoryApiModel> =>
+    this.httpClient.get<NetWorthHistoryApiModel>(`${this.section}/net-worth/history`, { params: { today, months } });
 
   // today = fecha local ('YYYY-MM-DD'): el servidor está en UTC
   getMaturities = (today: string): Observable<MaturityCalendarApiModel> =>

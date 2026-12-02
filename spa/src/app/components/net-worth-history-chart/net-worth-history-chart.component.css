@@ -1,0 +1,84 @@
+/* Colores de las series: los mismos tonos que los KPIs del patrimonio (primario, cian y ámbar),
+   validados para daltonismo y contraste contra el fondo de cada modo */
+:host {
+  --nw-total: #4338ca;
+  --nw-liquid: #0891b2;
+  --nw-debts: #d97706;
+}
+
+:host-context([data-theme="dark"]) {
+  --nw-total: #6366f1;
+}
+
+.series-total { --series-color: var(--nw-total); }
+.series-liquid { --series-color: var(--nw-liquid); }
+.series-debts { --series-color: var(--nw-debts); }
+
+.series-line {
+  fill: none;
+  stroke: var(--series-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.legend-line {
+  stroke: var(--series-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.dashed {
+  stroke-dasharray: 6 4;
+}
+
+.legend-line.dashed {
+  stroke-dasharray: 4 3;
+}
+
+/* Punto del hover con un anillo del color del fondo para que se lea sobre las líneas */
+.marker {
+  fill: var(--series-color);
+  stroke: var(--color-base-100);
+  stroke-width: 2;
+}
+
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--series-color);
+}
+
+.grid-line {
+  stroke: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  stroke-width: 1;
+}
+
+.zero-line {
+  stroke: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+}
+
+.crosshair {
+  stroke: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.axis-label {
+  fill: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  font-size: 11px;
+}
+
+.no-balances {
+  fill: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+}
+
+.no-balances-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}

@@ -4,6 +4,7 @@ import { CurrentUserService } from '../services/current-user.service';
 import { DashboardManagerService } from '../../manager/services/dashboard-manager.service';
 import { DashboardSummaryModel } from '../../manager/models/dashboard/dashboard-summary.model';
 import { NetWorthSummaryModel } from '../../manager/models/dashboard/net-worth-summary.model';
+import { NetWorthHistoryModel } from '../../manager/models/dashboard/net-worth-history.model';
 import { MaturityCalendarModel } from '../../manager/models/dashboard/maturity-calendar.model';
 import { DebtsOverviewModel } from '../../manager/models/dashboard/debts-overview.model';
 import { FinancialHealthModel, FinancialSettingsModel } from '../../manager/models/dashboard/financial-health.model';
@@ -30,6 +31,13 @@ export class DashboardController {
   async getNetWorth(): Promise<NetWorthSummaryModel> {
     const userId = await this.currentUserService.getCurrentUserId();
     return this.dashboardManagerService.getNetWorth(userId);
+  }
+
+  // Evolución mes a mes (#229); months = cantidad de meses hasta el de today (por defecto 12)
+  @Get('net-worth/history')
+  async getNetWorthHistory(@Query('today') today?: string, @Query('months') months?: string): Promise<NetWorthHistoryModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    return this.dashboardManagerService.getNetWorthHistory(userId, this.toToday(today), months ? +months : undefined);
   }
 
   // today = fecha local del usuario ('YYYY-MM-DD'): el servidor está en UTC y de noche ya sería mañana

@@ -347,6 +347,20 @@
     "newAccount": "Nueva cuenta",
     "updateBalances": "Saldos del mes"
   },
+  "netWorthHistory": {
+    "title": "Evolución del patrimonio",
+    "subtitle": "Últimos 12 meses, con los saldos de cada fin de mes",
+    "total": "Patrimonio neto",
+    "liquid": "Líquido",
+    "debts": "Deudas",
+    "month": "Mes",
+    "showTable": "Ver como tabla",
+    "hideTable": "Ocultar tabla",
+    "empty": "Todavía no hay datos para mostrar la evolución.",
+    "loadError": "No se pudo cargar la evolución del patrimonio.",
+    "noBalancesBefore": "Antes de {{month}} no había saldos de cuentas cargados: esos meses solo incluyen ahorros y préstamos.",
+    "chartSummary": "Evolución del patrimonio de {{from}} a {{to}}. Patrimonio neto actual: {{total}}. Usá las flechas para recorrer los meses."
+  },
   "netWorth": {
     "title": "Patrimonio",
     "balancesAsOf": "Saldos de cuentas a {{month}}",
