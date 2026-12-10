@@ -24,6 +24,22 @@ const validExport = () => ({
   ],
 });
 
+// v2: lo mismo más un CDA con aportes, un retiro (que ya incluye el rendimiento) y rendimientos
+const v2Export = () => {
+  const raw: any = { ...validExport(), version: 2 };
+  raw.categories.push({ id: 'cat-cda', name: 'CDA', type: 'saving', active: true, earnsInterest: true });
+  raw.movements.push(
+    { id: 's1', date: '2026-01-02', type: 'saving', categoryId: 'cat-cda', amount: 1000000, memorandum: 'CDA', direction: 'deposit' },
+    { id: 's2', date: '2026-02-02', type: 'saving', categoryId: 'cat-cda', amount: 1050000, memorandum: 'CDA', direction: 'withdrawal' },
+    { id: 's3', date: '2026-02-02', type: 'saving', categoryId: 'cat-cda', amount: 50000, memorandum: 'CDA', direction: 'yield' },
+    { id: 's4', date: '2026-03-02', type: 'saving', categoryId: 'cat-cda', amount: 300000, memorandum: 'CDA 2' },
+    { id: 's5', date: '2026-03-30', type: 'saving', categoryId: 'cat-cda', amount: -10000, memorandum: 'CDA 2', direction: 'yield' },
+  );
+  return raw;
+};
+
+const noSavings = { savingCount: 0, savingDeposit: 0, savingWithdrawal: 0, savingYield: 0 };
+
 const codes = (raw: unknown) => {
   const result = MyMoneyExportHelper.parse(raw);
   return result.errors.map(e => `${e.code}@${e.path}`);
@@ -60,8 +76,44 @@ describe('MyMoneyExportHelper', () => {
     });
 
     it('rechaza otra versión', () => {
-      const result = MyMoneyExportHelper.parse({ ...validExport(), version: 2 });
-      expect(result.errors).toEqual([{ code: 'unsupportedVersion', path: 'version', params: { value: '2', expected: 1 } }]);
+      const result = MyMoneyExportHelper.parse({ ...validExport(), version: 3 });
+      expect(result.errors).toEqual([{ code: 'unsupportedVersion', path: 'version', params: { value: '3', expected: '1, 2' } }]);
+    });
+
+    it('v1 no acepta el tipo saving', () => {
+      const raw: any = validExport();
+      raw.categories.push({ id: 'cat-saving', name: 'Ahorro', type: 'saving', active: true });
+      expect(codes(raw)).toEqual(['invalidType@categories[3].type']);
+    });
+
+    it('v2 acepta ahorros con dirección (deposit por defecto) y earnsInterest', () => {
+      const result = MyMoneyExportHelper.parse(v2Export());
+      expect(result.valid).toBe(true);
+      expect(result.data!.version).toBe(2);
+      expect(result.data!.categories.find(c => c.id === 'cat-cda')).toEqual({ id: 'cat-cda', name: 'CDA', type: 'saving', active: true, earnsInterest: true });
+      expect(result.data!.categories.find(c => c.id === 'cat-food')!.earnsInterest).toBe(false);
+      expect(result.data!.movements.map(m => [m.id, m.direction])).toEqual([
+        ['m1', null], ['m2', null], ['m3', null], ['m4', null],
+        ['s1', 'deposit'], ['s2', 'withdrawal'], ['s3', 'yield'], ['s4', 'deposit'], ['s5', 'yield'],
+      ]);
+    });
+
+    it('v2 valida dirección y monto de los ahorros', () => {
+      const raw: any = v2Export();
+      raw.relatedGroups = [];
+      raw.movements = [
+        { id: 'a', date: '2026-01-10', type: 'saving', categoryId: 'cat-cda', amount: 100, memorandum: '', direction: 'interest' },
+        { id: 'b', date: '2026-01-10', type: 'saving', categoryId: 'cat-cda', amount: -100, memorandum: '', direction: 'withdrawal' },
+        { id: 'c', date: '2026-01-10', type: 'saving', categoryId: 'cat-cda', amount: 0, memorandum: '', direction: 'yield' },
+        { id: 'd', date: '2026-01-10', type: 'expense', categoryId: 'cat-food', amount: 100, memorandum: '', direction: 'deposit' },
+        { id: 'e', date: '2026-01-10', type: 'saving', categoryId: 'cat-cda', amount: -100, memorandum: '', direction: 'yield' },
+      ];
+      expect(codes(raw)).toEqual([
+        'invalidDirection@movements[0].direction',
+        'invalidAmount@movements[1].amount',
+        'invalidAmount@movements[2].amount',
+        'unexpectedDirection@movements[3].direction',
+      ]);
     });
 
     it('rechaza otra moneda y campos obligatorios faltantes', () => {
@@ -144,11 +196,11 @@ describe('MyMoneyExportHelper', () => {
       const result = MyMoneyExportHelper.parse(validExport());
       const summary = MyMoneyExportHelper.summarize(result.data!);
 
-      expect(summary.totals).toEqual({ movementCount: 4, incomeCount: 1, expenseCount: 3, income: 5000000, expense: 220000, net: 4780000 });
+      expect(summary.totals).toEqual({ movementCount: 4, incomeCount: 1, expenseCount: 3, income: 5000000, expense: 220000, ...noSavings, net: 4780000 });
       expect(summary.months).toEqual([
-        { month: '2026-01', movementCount: 2, incomeCount: 1, expenseCount: 1, income: 5000000, expense: 150000, net: 4850000 },
-        { month: '2026-02', movementCount: 0, incomeCount: 0, expenseCount: 0, income: 0, expense: 0, net: 0 },
-        { month: '2026-03', movementCount: 2, incomeCount: 0, expenseCount: 2, income: 0, expense: 70000, net: -70000 },
+        { month: '2026-01', movementCount: 2, incomeCount: 1, expenseCount: 1, income: 5000000, expense: 150000, ...noSavings, net: 4850000 },
+        { month: '2026-02', movementCount: 0, incomeCount: 0, expenseCount: 0, income: 0, expense: 0, ...noSavings, net: 0 },
+        { month: '2026-03', movementCount: 2, incomeCount: 0, expenseCount: 2, income: 0, expense: 70000, ...noSavings, net: -70000 },
       ]);
       expect(summary.categories.map(c => [c.id, c.movementCount, c.total])).toEqual([
         ['cat-food', 2, 170000],
@@ -156,6 +208,24 @@ describe('MyMoneyExportHelper', () => {
         ['cat-salary', 1, 5000000],
       ]);
       expect(summary.relatedGroupCount).toBe(1);
+    });
+
+    it('separa aportes, retiros y rendimientos; el neto descuenta aportes y suma retiros', () => {
+      const summary = MyMoneyExportHelper.summarize(MyMoneyExportHelper.parse(v2Export()).data!);
+      expect(summary.totals).toEqual({
+        movementCount: 9,
+        incomeCount: 1,
+        expenseCount: 3,
+        income: 5000000,
+        expense: 220000,
+        savingCount: 5,
+        savingDeposit: 1300000,
+        savingWithdrawal: 1050000,
+        savingYield: 40000,
+        net: 4780000 - 1300000 + 1050000,
+      });
+      const cda = summary.categories.find(c => c.id === 'cat-cda')!;
+      expect([cda.movementCount, cda.deposited, cda.withdrawn, cda.yielded, cda.total]).toEqual([5, 1300000, 1050000, 40000, 250000]);
     });
 
     it('un export sin movimientos da todos los meses en cero', () => {

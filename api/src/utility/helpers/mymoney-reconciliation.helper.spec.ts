@@ -1,6 +1,8 @@
 import { MyMoneyMovementTypeEnum } from '../enums';
 import {
   InstallmentRef,
+  PayoutGoal,
+  PayoutWithdrawal,
   MyMoneyReconciliationHelper,
   ReconciliationInstallment,
   ReconciliationMovement,
@@ -192,5 +194,73 @@ describe('MyMoneyReconciliationHelper', () => {
       expect(report.paidOnlyInMyEvents.map(i => i.id)).toEqual([11]);
       expect(report.pendingInBoth.map(i => i.id)).toEqual([12]);
     });
+  });
+});
+
+describe('MyMoneyReconciliationHelper.reconcilePayouts', () => {
+  const goal = (id: number, overrides: Partial<PayoutGoal> = {}): PayoutGoal => ({
+    id,
+    name: `Ahorro ${id}`,
+    statusId: 5,
+    currentAmount: 3000000,
+    payoutDate: null,
+    payoutAmount: null,
+    ...overrides,
+  });
+  const withdrawal = (id: number, goalId: number, date: string, amount: number, linkedGoalId: number | null = null): PayoutWithdrawal =>
+    ({ id, date, amount, note: '', goalId, linkedGoalId });
+  const run = (withdrawals: PayoutWithdrawal[], goals: PayoutGoal[], linked: number[] = []) =>
+    MyMoneyReconciliationHelper.reconcilePayouts({ from: '2026-11-01', to: '2026-11-30', withdrawals, goals, linkedGoalIds: new Set(linked) });
+  const statuses = (report: ReturnType<typeof run>) => report.rows.map(row => [row.withdrawal.id, row.goal.id, row.status]);
+
+  it('matches the payout with the same amount up to 3 days apart', () => {
+    const report = run(
+      [withdrawal(1, 60, '2026-11-02', 3849562), withdrawal(2, 75, '2026-11-11', 2119641)],
+      [goal(60, { payoutDate: '2026-11-02', payoutAmount: 3849562 }), goal(75, { payoutDate: '2026-11-12', payoutAmount: 2119641 })],
+    );
+    expect(statuses(report)).toEqual([[1, 60, 'matched'], [2, 75, 'matched']]);
+    expect(report.payoutsWithoutWithdrawal).toEqual([]);
+  });
+
+  it('flags a different amount, or the same amount on another date, as differs', () => {
+    const report = run(
+      [withdrawal(1, 60, '2026-11-02', 3849562), withdrawal(2, 61, '2026-11-20', 1000)],
+      [goal(60, { payoutDate: '2026-11-03', payoutAmount: 3750000 }), goal(61, { payoutDate: '2026-11-01', payoutAmount: 1000 })],
+    );
+    expect(statuses(report)).toEqual([[1, 60, 'differs'], [2, 61, 'differs']]);
+  });
+
+  it('proposes registering the payout when the goal is not paid out and the withdrawal covers it', () => {
+    const report = run(
+      [withdrawal(1, 47, '2026-11-05', 3064657), withdrawal(2, 76, '2026-11-14', 250000)],
+      [goal(47, { statusId: 1, currentAmount: 3000000 }), goal(76, { statusId: 1, currentAmount: 9000000 })],
+    );
+    expect(statuses(report)).toEqual([[1, 47, 'notPaidOut'], [2, 76, 'partial']]);
+  });
+
+  it('keeps what is already reconciled and gives a goal to a single withdrawal', () => {
+    const report = run(
+      [withdrawal(1, 60, '2026-11-02', 100, 60), withdrawal(2, 60, '2026-11-03', 100), withdrawal(3, 61, '2026-11-04', 500), withdrawal(4, 61, '2026-11-05', 500)],
+      [goal(60, { payoutDate: '2026-11-02', payoutAmount: 100 }), goal(61, { payoutDate: '2026-11-04', payoutAmount: 500 })],
+      [60],
+    );
+    expect(statuses(report)).toEqual([[1, 60, 'reconciled'], [2, 60, 'partial'], [3, 61, 'matched'], [4, 61, 'partial']]);
+  });
+
+  it('lists payouts of the period without a withdrawal, not those taken by neighbor months', () => {
+    const report = run(
+      [withdrawal(1, 62, '2026-10-30', 700)],
+      [goal(62, { payoutDate: '2026-11-01', payoutAmount: 700 }), goal(63, { payoutDate: '2026-11-15', payoutAmount: 10 }), goal(64, { payoutDate: '2026-12-01', payoutAmount: 10 })],
+    );
+    expect(report.rows).toEqual([]);
+    expect(report.payoutsWithoutWithdrawal.map(g => g.id)).toEqual([63]);
+  });
+
+  it('a cancelled goal is only partial; a paid out goal without date can be reconciled', () => {
+    const report = run(
+      [withdrawal(1, 65, '2026-11-02', 5000000), withdrawal(2, 66, '2026-11-03', 10)],
+      [goal(65, { statusId: 4 }), goal(66, { statusId: 5 })],
+    );
+    expect(statuses(report)).toEqual([[1, 65, 'partial'], [2, 66, 'differs']]);
   });
 });

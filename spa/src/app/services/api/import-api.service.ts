@@ -4,7 +4,9 @@ import { Observable } from 'rxjs';
 import { MyMoneyPreviewApiModel } from '../../models/api/imports/mymoney-preview-api.model';
 import { MyMoneyImportResultApiModel } from '../../models/api/imports/mymoney-import-api.model';
 import {
+  ApplyMyMoneyPayoutApiRequest,
   ApplyMyMoneyReconciliationApiRequest,
+  MyMoneyPayoutApplyResultApiModel,
   MyMoneyReconciliationApiModel,
   MyMoneyReconciliationApplyResultApiModel,
 } from '../../models/api/imports/mymoney-reconciliation-api.model';
@@ -37,6 +39,10 @@ export class ImportApiService {
 
   applyReconciliation = (request: ApplyMyMoneyReconciliationApiRequest): Observable<MyMoneyReconciliationApplyResultApiModel> =>
     this.httpClient.post<MyMoneyReconciliationApplyResultApiModel>(`${this.section}/mymoney/reconciliation`, request);
+
+  // Concilia un retiro con el cobro de su ahorro; con registerPayout, antes registra el cobro (#286)
+  applyPayout = (request: ApplyMyMoneyPayoutApiRequest): Observable<MyMoneyPayoutApplyResultApiModel> =>
+    this.httpClient.post<MyMoneyPayoutApplyResultApiModel>(`${this.section}/mymoney/reconciliation/payout`, request);
 
   unreconcile = (importedMovementId: number): Observable<unknown> =>
     this.httpClient.delete(`${this.section}/mymoney/reconciliation/${importedMovementId}`);

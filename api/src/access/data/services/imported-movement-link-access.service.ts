@@ -21,7 +21,7 @@ export class ImportedMovementLinkAccessService extends BaseAccessService impleme
     for (let offset = 0; ; offset += PAGE_SIZE) {
       const { data, error } = await this.dbContext
         .from(TableEnum.ImportedMovementLinks)
-        .select('id, importedmovementid, savingsinstallmentid, loaninstallmentid')
+        .select('id, importedmovementid, savingsinstallmentid, loaninstallmentid, savingsgoalid')
         .eq(DatabaseColumns.UserId, userId)
         .order(DatabaseColumns.EntityId, { ascending: true })
         .range(offset, offset + PAGE_SIZE - 1);
@@ -33,6 +33,7 @@ export class ImportedMovementLinkAccessService extends BaseAccessService impleme
         entity.importedmovementid,
         entity.savingsinstallmentid,
         entity.loaninstallmentid,
+        entity.savingsgoalid ?? null,
       )));
       if (rows.length < PAGE_SIZE) return result;
     }
@@ -55,6 +56,7 @@ export class ImportedMovementLinkAccessService extends BaseAccessService impleme
         importedmovementid: importedMovementId,
         savingsinstallmentid: link.savingsInstallmentId,
         loaninstallmentid: link.loanInstallmentId,
+        savingsgoalid: link.savingsGoalId ?? null,
       })));
 
     if (error) throw new InternalServerErrorException(error.message);

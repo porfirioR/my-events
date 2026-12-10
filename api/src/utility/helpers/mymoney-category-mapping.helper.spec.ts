@@ -2,10 +2,10 @@ import { MyMoneyCategoryKind, MyMoneyMovementTypeEnum } from '../enums';
 import { MyMoneyCategoryMappingHelper } from './mymoney-category-mapping.helper';
 import { MyMoneyCategory } from './mymoney-export.helper';
 
-const { Expense, Income } = MyMoneyMovementTypeEnum;
+const { Expense, Income, Saving } = MyMoneyMovementTypeEnum;
 const { Consumption, Transfer, Refund } = MyMoneyCategoryKind;
 
-const category = (id: string, name: string, type: 'income' | 'expense'): MyMoneyCategory => ({ id, name, type, active: true });
+const category = (id: string, name: string, type: 'income' | 'expense' | 'saving'): MyMoneyCategory => ({ id, name, type, active: true, earnsInterest: false });
 
 describe('MyMoneyCategoryMappingHelper', () => {
   describe('defaultClassification', () => {
@@ -56,6 +56,11 @@ describe('MyMoneyCategoryMappingHelper', () => {
       expect(MyMoneyCategoryMappingHelper.isKindAllowed(Expense, Transfer)).toBe(true);
     });
 
+    it('allows only transfer for savings', () => {
+      expect(MyMoneyCategoryMappingHelper.allowedKinds(Saving)).toEqual([Transfer]);
+      expect(MyMoneyCategoryMappingHelper.isKindAllowed(Saving, Consumption)).toBe(false);
+    });
+
     it('allows income, transfer or refund for incomes', () => {
       expect(MyMoneyCategoryMappingHelper.isKindAllowed(Income, Consumption)).toBe(false);
       expect(MyMoneyCategoryMappingHelper.isKindAllowed(Income, Refund)).toBe(true);
@@ -104,6 +109,90 @@ describe('MyMoneyCategoryMappingHelper', () => {
       );
       expect(plan.toCreate).toEqual([]);
       expect(plan.toRename).toEqual([{ id: 1, categoryName: 'Loans' }]);
+    });
+  });
+
+  describe('previousCategories', () => {
+    it('collects the categories where the movements were stored before', () => {
+      const previous = MyMoneyCategoryMappingHelper.previousCategories(
+        [
+          { id: 'a', categoryId: 'fuel' },
+          { id: 'b', categoryId: 'fuel' },
+          { id: 'c', categoryId: 'home' },
+          { id: 'd', categoryId: 'home' },
+          { id: 'e', categoryId: 'food' },
+          { id: 'new', categoryId: 'fuel' },
+        ],
+        [
+          { externalId: 'a', categoryExternalId: 'gas' },
+          { externalId: 'b', categoryExternalId: 'gas' },
+          { externalId: 'c', categoryExternalId: 'ahorro-casa' },
+          { externalId: 'd', categoryExternalId: 'ahorros' },
+          { externalId: 'e', categoryExternalId: 'food' },
+        ],
+      );
+      expect([...previous.entries()].map(([id, counts]) => [id, [...counts.entries()]])).toEqual([
+        ['fuel', [['gas', 2]]],
+        ['home', [['ahorro-casa', 1], ['ahorros', 1]]],
+      ]);
+    });
+  });
+
+  describe('planSync with inheritance (v2)', () => {
+    const noTarget = { accountId: null, savingsGoalId: null, loanId: null };
+    const existing = [
+      { id: 1, categoryExternalId: 'gas', categoryName: 'Gas', movementType: Expense, kind: Consumption, isEssential: true, isExtraordinary: false, target: noTarget, needsReview: false },
+      { id: 2, categoryExternalId: 'loans', categoryName: 'Loans', movementType: Expense, kind: Transfer, isEssential: false, isExtraordinary: false, target: { ...noTarget, loanId: 7 }, needsReview: false },
+      { id: 3, categoryExternalId: 'ahorro-casa', categoryName: 'Ahorro Casa', movementType: Expense, kind: Transfer, isEssential: false, isExtraordinary: false, target: { ...noTarget, savingsGoalId: 76 }, needsReview: false },
+      { id: 4, categoryExternalId: 'ahorros', categoryName: 'Ahorros', movementType: Income, kind: Transfer, isEssential: false, isExtraordinary: false, target: noTarget, needsReview: false },
+      { id: 5, categoryExternalId: 'investments', categoryName: 'Investments', movementType: Expense, kind: Transfer, isEssential: false, isExtraordinary: false, target: { ...noTarget, savingsGoalId: 68 }, needsReview: false },
+      { id: 6, categoryExternalId: 'pending', categoryName: 'Pending', movementType: Expense, kind: Consumption, isEssential: false, isExtraordinary: false, target: noTarget, needsReview: true },
+    ];
+    const plan = MyMoneyCategoryMappingHelper.planSync(
+      existing,
+      [
+        category('fuel', 'Fuel', 'expense'),
+        category('loan-payments', 'Loan payments', 'expense'),
+        category('home', 'Home savings', 'saving'),
+        category('stocks', 'Stocks and bonds', 'saving'),
+        category('mixed', 'Mixed', 'expense'),
+        category('from-pending', 'From pending', 'expense'),
+        category('cda', 'CDA', 'saving'),
+        category('brand-new', 'Brand new', 'expense'),
+      ],
+      new Map([
+        ['fuel', new Map([['gas', 74]])],
+        // 80 de Loans y 1 mal cargado en Ahorro Casa: hereda de Loans
+        ['loan-payments', new Map([['loans', 80], ['ahorro-casa', 1]])],
+        ['home', new Map([['ahorro-casa', 5], ['ahorros', 1]])],
+        ['stocks', new Map([['investments', 3], ['ahorro-casa', 1]])],
+        ['mixed', new Map([['gas', 5], ['loans', 5]])],
+        ['from-pending', new Map([['pending', 2]])],
+      ]),
+    );
+    const byId = (id: string) => plan.toCreate.find(mapping => mapping.categoryExternalId === id)!;
+
+    it('copies the classification and target of a single reviewed category of the same type', () => {
+      expect(byId('fuel')).toEqual({
+        categoryExternalId: 'fuel', categoryName: 'Fuel', movementType: Expense, kind: Consumption,
+        isEssential: true, isExtraordinary: false, needsReview: false, target: noTarget, inheritedFrom: ['Gas'],
+      });
+      expect(byId('loan-payments')).toMatchObject({ kind: Transfer, target: { ...noTarget, loanId: 7 }, needsReview: false, inheritedFrom: ['Loans'] });
+    });
+
+    it('a savings category inherits the goal only when every source with a goal agrees', () => {
+      expect(byId('home')).toMatchObject({ movementType: Saving, kind: Transfer, needsReview: false, target: { ...noTarget, savingsGoalId: 76 }, inheritedFrom: ['Ahorro Casa', 'Ahorros'] });
+      expect(byId('stocks')).toMatchObject({ kind: Transfer, target: noTarget, needsReview: false });
+    });
+
+    it('does not guess without a dominant source or with an unreviewed source', () => {
+      expect(byId('mixed')).toMatchObject({ kind: Consumption, needsReview: true, inheritedFrom: [] });
+      expect(byId('from-pending')).toMatchObject({ needsReview: true, inheritedFrom: [] });
+    });
+
+    it('a new savings category without history is a transfer that needs no review', () => {
+      expect(byId('cda')).toMatchObject({ movementType: Saving, kind: Transfer, needsReview: false, target: noTarget, inheritedFrom: [] });
+      expect(byId('brand-new')).toMatchObject({ kind: Consumption, needsReview: true });
     });
   });
 

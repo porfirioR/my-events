@@ -95,6 +95,70 @@ export interface ReconciliationInput {
   linkedInstallmentKeys: Set<string>;
 }
 
+// ==================== COBROS DE AHORROS (#286) ====================
+// Un retiro de MyMoney (ingreso que apunta a un ahorro) se concilia con el cobro del ahorro en my-events.
+
+export type PayoutStatus =
+  // Ya conciliado con el cobro
+  | 'reconciled'
+  // El ahorro se cobró en my-events el mismo monto, a 3 días o menos: falta solo conciliar
+  | 'matched'
+  // El ahorro se cobró en my-events cerca de la fecha pero por otro monto, o el mismo monto en otra fecha
+  | 'differs'
+  // Cobrado en MyMoney y no en my-events: el retiro cubre todo lo ahorrado ("Registrar cobro")
+  | 'notPaidOut'
+  // Retiro parcial (menos de lo ahorrado, o el ahorro ya se concilió con otro retiro): solo informativo
+  | 'partial';
+
+export interface PayoutGoal {
+  id: number;
+  name: string;
+  // 1 Active, 2 Completed, 3 Paused, 4 Cancelled, 5 Withdrawn
+  statusId: number;
+  currentAmount: number;
+  payoutDate: string | null;
+  payoutAmount: number | null;
+}
+
+export interface PayoutWithdrawal {
+  id: number;
+  date: string;
+  amount: number;
+  note: string;
+  // Ahorro al que apunta (patrón o categoría)
+  goalId: number;
+  // Ahorro con cuyo cobro ya está conciliado
+  linkedGoalId: number | null;
+}
+
+export interface PayoutRow {
+  withdrawal: PayoutWithdrawal;
+  goal: PayoutGoal;
+  status: PayoutStatus;
+}
+
+export interface PayoutReport {
+  rows: PayoutRow[];
+  // Ahorros cobrados en my-events dentro del período sin retiro de MyMoney que los concilie
+  payoutsWithoutWithdrawal: PayoutGoal[];
+}
+
+export interface PayoutInput {
+  from: string;
+  to: string;
+  // Retiros del período y de los meses vecinos (los vecinos solo descuentan cobros)
+  withdrawals: PayoutWithdrawal[];
+  // Ahorros a los que apunta algún patrón o categoría
+  goals: PayoutGoal[];
+  // Ahorros ya conciliados con algún retiro (también de fuera del período)
+  linkedGoalIds: Set<number>;
+}
+
+// Entre el retiro en MyMoney y el cobro en my-events
+const PAYOUT_MAX_DAYS = 3;
+const GOAL_CANCELLED = 4;
+const GOAL_WITHDRAWN = 5;
+
 const PAID = 2;
 const SKIPPED = 3;
 // Sin número en la descripción, la cuota se busca por fecha: hasta 25 días entre el vencimiento
@@ -203,6 +267,57 @@ export class MyMoneyReconciliationHelper {
         .filter(i => i.statusId !== PAID && i.statusId !== SKIPPED && inPeriod(i.dueDate) && !taken.has(installmentKey(i.targetKind, i.id)))
         .sort(this.byDate),
     };
+  }
+
+  // Cada retiro con el cobro de su ahorro. Un ahorro se cobra una sola vez: el primer retiro que lo toma
+  // (por fecha) se queda con él y los siguientes son parciales.
+  static reconcilePayouts(input: PayoutInput): PayoutReport {
+    const goalById = new Map(input.goals.map(goal => [goal.id, goal]));
+    const taken = new Set(input.linkedGoalIds);
+    const rows: PayoutRow[] = [];
+    const withdrawals = [...input.withdrawals].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+
+    // 1. Lo ya conciliado
+    withdrawals.filter(w => w.linkedGoalId !== null).forEach(withdrawal => {
+      const goal = goalById.get(withdrawal.linkedGoalId!);
+      if (goal) rows.push({ withdrawal, goal, status: 'reconciled' });
+    });
+
+    // 2. El resto
+    withdrawals.filter(w => w.linkedGoalId === null).forEach(withdrawal => {
+      const goal = goalById.get(withdrawal.goalId);
+      if (!goal) return;
+      const status = this.payoutStatus(withdrawal, goal, taken.has(goal.id));
+      if (status === 'matched' || status === 'differs' || status === 'notPaidOut') taken.add(goal.id);
+      rows.push({ withdrawal, goal, status });
+    });
+
+    const inPeriod = (date: string | null): boolean => !!date && date >= input.from && date <= input.to;
+    return {
+      rows: rows
+        .filter(row => inPeriod(row.withdrawal.date))
+        .sort((a, b) => a.withdrawal.date.localeCompare(b.withdrawal.date) || a.withdrawal.id - b.withdrawal.id),
+      payoutsWithoutWithdrawal: input.goals
+        .filter(goal => inPeriod(goal.payoutDate) && !taken.has(goal.id))
+        .sort((a, b) => a.payoutDate!.localeCompare(b.payoutDate!) || a.id - b.id),
+    };
+  }
+
+  private static payoutStatus(withdrawal: PayoutWithdrawal, goal: PayoutGoal, goalTaken: boolean): PayoutStatus {
+    if (goalTaken) return 'partial';
+    if (goal.payoutDate) {
+      const days = this.daysApart(goal.payoutDate, withdrawal.date);
+      const sameAmount = goal.payoutAmount === withdrawal.amount;
+      if (days <= PAYOUT_MAX_DAYS) return sameAmount ? 'matched' : 'differs';
+      // El mismo monto un poco más lejos todavía es el cobro (cargado con otra fecha)
+      return sameAmount && days <= MAX_DAYS_FOR_NUMBER ? 'differs' : 'partial';
+    }
+    // Cobrado sin fecha (datos viejos): se puede conciliar, pero no se puede comparar la fecha
+    if (goal.statusId === GOAL_WITHDRAWN) return 'differs';
+    if (goal.statusId === GOAL_CANCELLED) return 'partial';
+    // Sin cobro en my-events: si el retiro cubre lo ahorrado (el retiro trae además el rendimiento)
+    // es el cobro; si no, un retiro parcial
+    return goal.currentAmount > 0 && withdrawal.amount >= goal.currentAmount ? 'notPaidOut' : 'partial';
   }
 
   // Primer tramo de cuotas con números seguidos que cumplen la condición y suman exactamente el monto

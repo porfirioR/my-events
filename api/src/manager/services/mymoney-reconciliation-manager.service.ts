@@ -6,6 +6,9 @@ import {
   installmentKey,
   InstallmentRef,
   MyMoneyReconciliationHelper,
+  PayoutGoal,
+  PayoutReport,
+  PayoutWithdrawal,
   ReconciliationInstallment,
   ReconciliationMovement,
   ReconciliationReport,
@@ -22,7 +25,10 @@ import {
 import { ISavingsGoalAccessService, ISavingsInstallmentAccessService } from '../../access/contract/savings';
 import { ILoanAccessService, ILoanInstallmentAccessService } from '../../access/contract/loans';
 import {
+  ApplyMyMoneyPayoutItem,
   ApplyMyMoneyReconciliationItem,
+  MyMoneyPayoutApplyResultModel,
+  MyMoneyPayoutGoalModel,
   MyMoneyReconciliationApplyResultModel,
   MyMoneyReconciliationFailureModel,
   MyMoneyReconciliationInstallmentModel,
@@ -30,6 +36,7 @@ import {
 } from '../models/imports';
 import { PayInstallmentRequest } from '../models/savings/pay-installment-request';
 import { PayLoanInstallmentRequest } from '../models/loans/pay-loan-installment-request';
+import { WithdrawSavingsGoalRequest } from '../models/savings/withdraw-savings-goal-request';
 import { SavingsManagerService } from './saving-manager.service';
 import { LoanManagerService } from './loan-manager.service';
 
@@ -39,6 +46,7 @@ const NEIGHBOR_DAYS = 31;
 
 interface LoadedReconciliation {
   report: ReconciliationReport;
+  payouts: PayoutReport;
   names: Map<string, string>;
   from: string;
   to: string;
@@ -117,6 +125,34 @@ export class MyMoneyReconciliationManagerService {
       failed,
       reconciliation: await this.getReconciliation(userId, month),
     };
+  };
+
+  // Concilia un retiro de MyMoney con el cobro de su ahorro (#286). Solo con el ahorro que propone el
+  // servidor; registerPayout registra antes el cobro en my-events con el monto y la fecha de MyMoney
+  // (sin cuenta: MyMoney no dice a qué cuenta entró) y solo vale si el ahorro no está cobrado.
+  public applyPayout = async (userId: number, month: string, item: ApplyMyMoneyPayoutItem): Promise<MyMoneyPayoutApplyResultModel> => {
+    const loaded = await this.load(userId, month);
+    const row = loaded.payouts.rows.find(r => r.withdrawal.id === item.importedMovementId);
+    if (!row || (row.status !== 'matched' && row.status !== 'differs' && row.status !== 'notPaidOut')) {
+      throw new BadRequestException('notReconcilable');
+    }
+    if (row.goal.id !== item.savingsGoalId) throw new BadRequestException('goalChanged');
+    if (item.registerPayout !== (row.status === 'notPaidOut')) throw new BadRequestException('payoutMismatch');
+
+    if (item.registerPayout) {
+      await this.savingsManagerService.withdrawSavingsGoal(new WithdrawSavingsGoalRequest(
+        userId,
+        row.goal.id,
+        row.withdrawal.amount,
+        // Mediodía local: la fecha no cambia de día al guardarse
+        new Date(`${row.withdrawal.date}T12:00:00`),
+        null,
+      ));
+    }
+    await this.linkAccessService.replaceForMovement(userId, row.withdrawal.id, [
+      { savingsInstallmentId: null, loanInstallmentId: null, savingsGoalId: row.goal.id },
+    ]);
+    return { registered: item.registerPayout, reconciliation: await this.getReconciliation(userId, month) };
   };
 
   // Deshace solo el vínculo: si las cuotas se pagaron al conciliar, el pago queda (se borra desde el
@@ -218,7 +254,12 @@ export class MyMoneyReconciliationManagerService {
 
     const linksByMovement = new Map<number, InstallmentRef[]>();
     const linkedInstallmentKeys = new Set<string>();
+    const linkedGoalByMovement = new Map<number, number>();
     links.forEach(link => {
+      if (link.savingsGoalId !== null) {
+        linkedGoalByMovement.set(link.importedMovementId, link.savingsGoalId);
+        return;
+      }
       const ref: InstallmentRef = link.savingsInstallmentId !== null
         ? { kind: 'savings', id: link.savingsInstallmentId }
         : { kind: 'loan', id: link.loanInstallmentId! };
@@ -251,7 +292,37 @@ export class MyMoneyReconciliationManagerService {
       installments,
       linkedInstallmentKeys,
     });
-    return { report, names, from, to };
+
+    // Retiros: ingresos que apuntan a un ahorro (#286)
+    const withdrawals: PayoutWithdrawal[] = reconciliationMovements
+      .filter(m => m.target?.kind === 'savings' && m.movementType === MyMoneyMovementTypeEnum.Income)
+      .map(m => ({
+        id: m.id,
+        date: m.date,
+        amount: m.amount,
+        note: m.note,
+        goalId: m.target!.id,
+        linkedGoalId: linkedGoalByMovement.get(m.id) ?? null,
+      }));
+    const targetGoalIds = new Set(targets.filter(t => t.kind === 'savings').map(t => t.id));
+    const payoutGoals: PayoutGoal[] = goals
+      .filter(goal => targetGoalIds.has(goal.id) || [...linkedGoalByMovement.values()].includes(goal.id))
+      .map(goal => ({
+        id: goal.id,
+        name: goal.name,
+        statusId: goal.statusId,
+        currentAmount: Number(goal.currentAmount),
+        payoutDate: this.toDate(goal.payoutDate),
+        payoutAmount: goal.payoutAmount === null ? null : Number(goal.payoutAmount),
+      }));
+    const payouts = MyMoneyReconciliationHelper.reconcilePayouts({
+      from,
+      to,
+      withdrawals,
+      goals: payoutGoals,
+      linkedGoalIds: new Set(linkedGoalByMovement.values()),
+    });
+    return { report, payouts, names, from, to };
   };
 
   private loadInstallments = async (target: ReconciliationTarget): Promise<ReconciliationInstallment[]> => {
@@ -314,8 +385,19 @@ export class MyMoneyReconciliationManagerService {
       })),
       paidOnlyInMyEvents: loaded.report.paidOnlyInMyEvents.map(toInstallment),
       pendingInBoth: loaded.report.pendingInBoth.map(toInstallment),
+      payouts: loaded.payouts.rows.map(row => ({
+        importedMovementId: row.withdrawal.id,
+        date: row.withdrawal.date,
+        amount: row.withdrawal.amount,
+        note: row.withdrawal.note,
+        status: row.status,
+        goal: this.toPayoutGoal(row.goal),
+      })),
+      payoutsWithoutWithdrawal: loaded.payouts.payoutsWithoutWithdrawal.map(this.toPayoutGoal),
     };
   };
+
+  private toPayoutGoal = (goal: PayoutGoal): MyMoneyPayoutGoalModel => ({ ...goal });
 
   private shiftDays = (date: string, days: number): string => {
     const [year, month, day] = date.split('-').map(Number);

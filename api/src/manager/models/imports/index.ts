@@ -6,3 +6,4 @@ export { UpdateMyMoneyCategoryMappingRequest } from './update-mymoney-category-m
 export { UpsertMyMoneyDescriptionRuleRequest } from './upsert-mymoney-description-rule-request';
 export { MyMoneyImportResultModel } from './mymoney-import-result.model';
 export * from './mymoney-reconciliation.model';
+export * from './mymoney-import-plan.model';

@@ -47,6 +47,42 @@ export class ImportedMovementAccessService extends BaseAccessService implements 
     }
   };
 
+  // Cantidad de movimientos importados por categoría de MyMoney: solo trae esa columna
+  public countByCategory = async (userId: number): Promise<Map<string, number>> => {
+    const counts = new Map<string, number>();
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await this.dbContext
+        .from(TableEnum.ImportedMovements)
+        .select('categoryexternalid')
+        .eq(DatabaseColumns.UserId, userId)
+        .order(DatabaseColumns.EntityId, { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) throw new InternalServerErrorException(error.message);
+      const rows = (data ?? []) as Pick<ImportedMovementEntity, 'categoryexternalid'>[];
+      rows.forEach(row => counts.set(row.categoryexternalid, (counts.get(row.categoryexternalid) ?? 0) + 1));
+      if (rows.length < PAGE_SIZE) return counts;
+    }
+  };
+
+  public updateById = async (id: number, request: UpsertImportedMovementAccessRequest): Promise<void> => {
+    const { error } = await this.dbContext
+      .from(TableEnum.ImportedMovements)
+      .update({
+        externalid: request.externalId,
+        categoryexternalid: request.categoryExternalId,
+        movementdate: request.date,
+        movementtype: request.movementType,
+        amount: request.amount,
+        note: request.note,
+        dateupdated: new Date().toISOString(),
+      })
+      .eq(DatabaseColumns.EntityId, id)
+      .eq(DatabaseColumns.UserId, request.userId);
+
+    if (error) throw new InternalServerErrorException(error.message);
+  };
+
   public deleteMany = async (ids: number[], userId: number): Promise<void> => {
     for (const batch of this.chunk(ids)) {
       const { error } = await this.dbContext

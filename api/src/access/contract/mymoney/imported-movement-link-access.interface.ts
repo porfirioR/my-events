@@ -1,12 +1,15 @@
 import { ImportedMovementLinkAccessModel } from './imported-movement-link-access.model';
 
+// Exactamente uno de los tres
 export interface InstallmentLinkRequest {
   savingsInstallmentId: number | null;
   loanInstallmentId: number | null;
+  // Cobro del ahorro (retiro de MyMoney, #286)
+  savingsGoalId?: number | null;
 }
 
 export interface IImportedMovementLinkAccessService {
   getAll(userId: number): Promise<ImportedMovementLinkAccessModel[]>;
-  // Reemplaza las cuotas conciliadas con el movimiento (lista vacía = deshacer la conciliación)
+  // Reemplaza lo conciliado con el movimiento (lista vacía = deshacer la conciliación)
   replaceForMovement(userId: number, importedMovementId: number, links: InstallmentLinkRequest[]): Promise<void>;
 }
