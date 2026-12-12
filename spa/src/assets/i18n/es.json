@@ -1482,9 +1482,7 @@
     "months": "{{value}} meses",
     "missingExpense": "Falta el gasto esencial mensual.",
     "missingIncome": "Falta el ingreso neto mensual.",
-    "cushionThresholds": "verde ≥ {{green}}, amarillo ≥ {{yellow}} meses",
-    "savingsThresholds": "verde ≥ {{green}} %, amarillo ≥ {{yellow}} %",
-    "debtThresholds": "verde ≤ {{green}} %, amarillo ≤ {{yellow}} %",
+    "netIncome": "Ingreso neto por mes",
     "status": {
       "good": "Bien",
       "warning": "Atención",
@@ -1492,16 +1490,23 @@
     },
     "cushion": {
       "title": "Meses de colchón",
-      "description": "Líquido inmediato ÷ gasto esencial"
+      "summary": "Si dejás de cobrar, lo que tenés disponible cubre {{value}} meses de gasto esencial.",
+      "available": "Disponible ya (líquido inmediato)",
+      "expense": "Gasto esencial por mes",
+      "goal": "Meta: {{green}} meses o más"
     },
     "savings": {
       "title": "% de ahorro",
-      "description": "Cuotas de ahorro del mes ÷ ingreso neto",
-      "descriptionImported": "Aportes a ahorros por mes (promedio) ÷ ingreso neto"
+      "summary": "De lo que ganás por mes, separás el {{value}} % para tus ahorros.",
+      "contributions": "Cuotas de ahorro del mes",
+      "contributionsImported": "Aportes a ahorros por mes (promedio)",
+      "goal": "Meta: {{green}} % o más"
     },
     "debt": {
       "title": "% de cuotas",
-      "description": "Cuotas de préstamos del mes ÷ ingreso neto"
+      "summary": "De lo que ganás por mes, el {{value}} % se va en cuotas de préstamos.",
+      "installments": "Cuotas de préstamos del mes",
+      "goal": "Meta: {{green}} % o menos"
     }
   },
   "financialSettings": {

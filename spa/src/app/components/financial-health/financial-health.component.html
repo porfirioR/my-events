@@ -48,13 +48,13 @@
     <ul class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-5" role="list">
       @for (item of indicators(); track item.key) {
         @let classes = statusClasses(item.indicator.status);
-        <li class="rounded-xl border p-4 flex flex-col gap-2"
+        <li class="rounded-xl border p-4 flex flex-col gap-3"
           [ngClass]="classes?.ring ?? 'border-base-300/60'">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-sm text-base-content/70 flex items-center gap-2">
+            <h3 class="text-sm font-medium text-base-content/80 flex items-center gap-2">
               <i class="fas {{ item.icon }} text-base-content/50" aria-hidden="true"></i>
               {{ 'financialHealth.' + item.key + '.title' | translate }}
-            </span>
+            </h3>
             @if (item.indicator.status) {
               <span class="badge badge-sm badge-soft" [ngClass]="classes?.badge">
                 {{ 'financialHealth.status.' + item.indicator.status | translate }}
@@ -63,8 +63,38 @@
           </div>
 
           @if (item.display) {
-            <p class="text-2xl font-bold tabular-nums" [ngClass]="classes?.text">{{ item.display }}</p>
-            <p class="text-xs text-base-content/60 tabular-nums">{{ item.formula }}</p>
+            <div>
+              <p class="text-3xl font-bold tabular-nums leading-tight" [ngClass]="classes?.text">{{ item.display }}</p>
+              <p class="text-sm text-base-content/70 mt-1">{{ item.summary }}</p>
+            </div>
+
+            @if (item.gauge; as gauge) {
+              <div class="pt-1" aria-hidden="true">
+                <div class="relative">
+                  <div class="flex h-2 rounded-full overflow-hidden">
+                    @for (segment of gauge.segments; track $index) {
+                      <div class="h-full" [ngClass]="statusClasses(segment.status)?.bar" [style.width.%]="segment.width"></div>
+                    }
+                  </div>
+                  <div class="absolute top-1/2 w-3.5 h-3.5 rounded-full bg-base-100 border-2 border-base-content shadow -translate-x-1/2 -translate-y-1/2"
+                    [style.left.%]="gauge.marker"></div>
+                </div>
+                <div class="relative h-4 mt-1 text-[10px] text-base-content/50 tabular-nums">
+                  @for (tick of gauge.ticks; track $index) {
+                    <span class="absolute -translate-x-1/2 whitespace-nowrap" [style.left.%]="tick.left">{{ tick.label }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            <dl class="text-xs rounded-lg bg-base-200/60 px-3 py-2 space-y-1">
+              @for (row of item.breakdown; track row.labelKey) {
+                <div class="flex items-baseline justify-between gap-3">
+                  <dt class="text-base-content/60">{{ row.labelKey | translate }}</dt>
+                  <dd class="font-medium text-base-content tabular-nums whitespace-nowrap">{{ row.amount }}</dd>
+                </div>
+              }
+            </dl>
           } @else {
             <p class="text-sm text-base-content/60">
               {{ item.missingKey | translate }}
@@ -72,8 +102,9 @@
             </p>
           }
 
-          <p class="text-xs text-base-content/50 mt-auto">
-            {{ item.descriptionKey | translate }} · {{ item.thresholds }}
+          <p class="text-xs text-base-content/50 mt-auto flex items-center gap-1">
+            <i class="fas fa-bullseye" aria-hidden="true"></i>
+            {{ item.goal }}
           </p>
         </li>
       }

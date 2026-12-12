@@ -9,26 +9,39 @@ import { FormatterHelperService } from '../../services';
 import { LanguageLocales } from '../../constants';
 import { HealthIndicatorApiModel, HealthStatus } from '../../models/api/dashboard/financial-health-api.model';
 
+// 'higher': más es mejor (colchón, ahorro). 'lower': menos es mejor (cuotas).
+type GaugeDirection = 'higher' | 'lower';
+
+interface GaugeView {
+  // Tramos de color de izquierda a derecha, con su ancho en %
+  segments: { status: HealthStatus; width: number }[];
+  // Posición del valor actual en la barra (0–100)
+  marker: number;
+  // Marcas de los umbrales, con su valor ("3 meses", "15 %")
+  ticks: { left: number; label: string }[];
+}
+
 interface HealthIndicatorView {
   key: 'cushion' | 'savings' | 'debt';
-  // Qué mide (cambia según de dónde salen los datos)
-  descriptionKey: string;
   icon: string;
   indicator: HealthIndicatorApiModel;
   // Valor formateado ("4,2 meses", "15 %") o null si falta el parámetro
   display: string | null;
-  // Cálculo en palabras: "Gs. 16.862.303 ÷ Gs. 4.000.000"
-  formula: string;
-  // Umbral para verde y amarillo, como ayuda
-  thresholds: string;
+  // Qué significa el valor, en una frase
+  summary: string;
+  // De dónde sale el valor: los dos montos con su nombre, en vez de "A ÷ B"
+  breakdown: { labelKey: string; amount: string }[];
+  // Meta para estar en verde: "Meta: 6 meses o más"
+  goal: string;
+  gauge: GaugeView | null;
   // Qué parámetro falta cargar
   missingKey: string;
 }
 
-const STATUS_CLASSES: Record<HealthStatus, { badge: string; text: string; ring: string }> = {
-  good: { badge: 'badge-success', text: 'text-success', ring: 'border-success/40' },
-  warning: { badge: 'badge-warning', text: 'text-warning', ring: 'border-warning/40' },
-  bad: { badge: 'badge-error', text: 'text-error', ring: 'border-error/40' },
+const STATUS_CLASSES: Record<HealthStatus, { badge: string; text: string; ring: string; bar: string }> = {
+  good: { badge: 'badge-success', text: 'text-success', ring: 'border-success/40', bar: 'bg-success/50' },
+  warning: { badge: 'badge-warning', text: 'text-warning', ring: 'border-warning/40', bar: 'bg-warning/50' },
+  bad: { badge: 'badge-error', text: 'text-error', ring: 'border-error/40', bar: 'bg-error/50' },
 };
 
 // Tarjeta del dashboard con los indicadores de salud financiera del mes (#228)
@@ -88,38 +101,55 @@ export class FinancialHealthComponent {
     const h = this.health();
     if (!h) return [];
     this.language(); // recalcular textos al cambiar de idioma
-    const money = (amount: number) => this.formatterService.formatCurrency(amount, h.currencyId);
+    const money = (amount: number | null) => (amount === null ? '—' : this.formatterService.formatCurrency(amount, h.currencyId));
+    const months = (value: number) => this.translate.instant('financialHealth.months', { value: this.formatNumber(value) });
+    const percentage = (value: number) => `${this.formatNumber(value)} %`;
     const t = h.thresholds;
     const imported = h.source === 'imported';
     return [
       {
         key: 'cushion',
-        descriptionKey: 'financialHealth.cushion.description',
         icon: 'fa-umbrella',
         indicator: h.cushionMonths,
-        display: h.cushionMonths.value === null ? null : this.translate.instant('financialHealth.months', { value: this.formatNumber(h.cushionMonths.value) }),
-        formula: h.monthlyEssentialExpense === null ? '' : `${money(h.liquidImmediate)} ÷ ${money(h.monthlyEssentialExpense)}`,
-        thresholds: this.translate.instant('financialHealth.cushionThresholds', { green: this.formatNumber(t.cushionGreenMonths), yellow: this.formatNumber(t.cushionYellowMonths) }),
+        display: h.cushionMonths.value === null ? null : months(h.cushionMonths.value),
+        summary: this.summary('cushion', h.cushionMonths.value),
+        breakdown: [
+          { labelKey: 'financialHealth.cushion.available', amount: money(h.liquidImmediate) },
+          { labelKey: 'financialHealth.cushion.expense', amount: money(h.monthlyEssentialExpense) },
+        ],
+        goal: this.translate.instant('financialHealth.cushion.goal', { green: this.formatNumber(t.cushionGreenMonths) }),
+        gauge: this.gauge(h.cushionMonths.value, t.cushionYellowMonths, t.cushionGreenMonths, 'higher', months),
         missingKey: 'financialHealth.missingExpense',
       },
       {
         key: 'savings',
-        descriptionKey: imported ? 'financialHealth.savings.descriptionImported' : 'financialHealth.savings.description',
         icon: 'fa-piggy-bank',
         indicator: h.savingsRate,
         display: this.formatPercentage(h.savingsRate.value),
-        formula: h.monthlyNetIncome === null ? '' : `${money(h.monthlySavingsContributions)} ÷ ${money(h.monthlyNetIncome)}`,
-        thresholds: this.translate.instant('financialHealth.savingsThresholds', { green: this.formatNumber(t.savingsGreenPercentage), yellow: this.formatNumber(t.savingsYellowPercentage) }),
+        summary: this.summary('savings', h.savingsRate.value),
+        breakdown: [
+          { labelKey: 'financialHealth.netIncome', amount: money(h.monthlyNetIncome) },
+          {
+            labelKey: imported ? 'financialHealth.savings.contributionsImported' : 'financialHealth.savings.contributions',
+            amount: money(h.monthlySavingsContributions),
+          },
+        ],
+        goal: this.translate.instant('financialHealth.savings.goal', { green: this.formatNumber(t.savingsGreenPercentage) }),
+        gauge: this.gauge(h.savingsRate.value, t.savingsYellowPercentage, t.savingsGreenPercentage, 'higher', percentage),
         missingKey: 'financialHealth.missingIncome',
       },
       {
         key: 'debt',
-        descriptionKey: 'financialHealth.debt.description',
         icon: 'fa-file-invoice-dollar',
         indicator: h.debtRate,
         display: this.formatPercentage(h.debtRate.value),
-        formula: h.monthlyNetIncome === null ? '' : `${money(h.monthlyLoanInstallments)} ÷ ${money(h.monthlyNetIncome)}`,
-        thresholds: this.translate.instant('financialHealth.debtThresholds', { green: this.formatNumber(t.debtGreenPercentage), yellow: this.formatNumber(t.debtYellowPercentage) }),
+        summary: this.summary('debt', h.debtRate.value),
+        breakdown: [
+          { labelKey: 'financialHealth.netIncome', amount: money(h.monthlyNetIncome) },
+          { labelKey: 'financialHealth.debt.installments', amount: money(h.monthlyLoanInstallments) },
+        ],
+        goal: this.translate.instant('financialHealth.debt.goal', { green: this.formatNumber(t.debtGreenPercentage) }),
+        gauge: this.gauge(h.debtRate.value, t.debtYellowPercentage, t.debtGreenPercentage, 'lower', percentage),
         missingKey: 'financialHealth.missingIncome',
       },
     ];
@@ -134,6 +164,32 @@ export class FinancialHealthComponent {
 
   protected statusClasses = (status: HealthStatus | null) => (status ? STATUS_CLASSES[status] : null);
 
+  // Frase que explica el valor: "Con lo que tenés disponible cubrís 3,6 meses de gasto esencial."
+  private summary = (key: HealthIndicatorView['key'], value: number | null): string =>
+    value === null ? '' : this.translate.instant(`financialHealth.${key}.summary`, { value: this.formatNumber(value) });
+
+  // Barra con los tramos rojo/amarillo/verde y dónde cae el valor actual
+  private gauge = (
+    value: number | null,
+    yellow: number,
+    green: number,
+    direction: GaugeDirection,
+    label: (threshold: number) => string,
+  ): GaugeView | null => {
+    if (value === null) return null;
+    // La barra llega a 1,5 veces el umbral más alto; un valor mayor queda al final
+    const max = Math.max(green, yellow) * 1.5 || 1;
+    const percent = (amount: number) => Math.min(100, Math.max(0, (amount / max) * 100));
+    const [first, second] = direction === 'higher' ? [yellow, green] : [green, yellow];
+    const statuses: HealthStatus[] = direction === 'higher' ? ['bad', 'warning', 'good'] : ['good', 'warning', 'bad'];
+    const edges = [0, percent(first), percent(second), 100];
+    return {
+      segments: statuses.map((status, i) => ({ status, width: edges[i + 1] - edges[i] })),
+      marker: percent(value),
+      ticks: [first, second].map(threshold => ({ left: percent(threshold), label: label(threshold) })),
+    };
+  };
+
   private formatNumber = (value: number): string => {
     const locale = LanguageLocales[this.language() ?? 'en'] ?? 'en-US';
     return value.toLocaleString(locale, { maximumFractionDigits: 1 });
@@ -147,5 +203,5 @@ export class FinancialHealthComponent {
   };
 
   private formatPercentage = (value: number | null): string | null =>
-    value === null ? null : `${this.formatNumber(value)} %`;
+    value === null ? null : `${this.formatNumber(value)} %`;
 }
