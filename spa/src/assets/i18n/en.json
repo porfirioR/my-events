@@ -1482,9 +1482,7 @@
     "months": "{{value}} months",
     "missingExpense": "Monthly essential expenses are missing.",
     "missingIncome": "Monthly net income is missing.",
-    "cushionThresholds": "green ≥ {{green}}, yellow ≥ {{yellow}} months",
-    "savingsThresholds": "green ≥ {{green}} %, yellow ≥ {{yellow}} %",
-    "debtThresholds": "green ≤ {{green}} %, yellow ≤ {{yellow}} %",
+    "netIncome": "Net income per month",
     "status": {
       "good": "Good",
       "warning": "Watch",
@@ -1492,16 +1490,23 @@
     },
     "cushion": {
       "title": "Cushion months",
-      "description": "Immediate liquidity ÷ essential expenses"
+      "summary": "If your income stopped, what you have available covers {{value}} months of essential expenses.",
+      "available": "Available now (immediate liquidity)",
+      "expense": "Essential expenses per month",
+      "goal": "Goal: {{green}} months or more"
     },
     "savings": {
       "title": "Savings rate",
-      "description": "This month's savings installments ÷ net income",
-      "descriptionImported": "Monthly savings contributions (average) ÷ net income"
+      "summary": "You set aside {{value}} % of your monthly income for savings.",
+      "contributions": "This month's savings installments",
+      "contributionsImported": "Savings contributions per month (average)",
+      "goal": "Goal: {{green}} % or more"
     },
     "debt": {
       "title": "Debt rate",
-      "description": "This month's loan installments ÷ net income"
+      "summary": "{{value}} % of your monthly income goes to loan installments.",
+      "installments": "This month's loan installments",
+      "goal": "Goal: {{green}} % or less"
     }
   },
   "financialSettings": {
