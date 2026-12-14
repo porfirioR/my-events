@@ -9,6 +9,8 @@ import { FormatterHelperService } from '../../services';
 import { useCurrencyStore, useImportsStore } from '../../store';
 import { LanguageLocales } from '../../constants';
 import { MyMoneyIssueApiModel, MyMoneyMonthSummaryApiModel, MyMoneyTotalsApiModel } from '../../models/api/imports/mymoney-preview-api.model';
+import { MyMoneyImportClassificationApiModel, MyMoneyKindTotalApiModel } from '../../models/api/imports/mymoney-import-api.model';
+import { MyMoneyCategoryKind, MyMoneyCategoryKindLabels, MyMoneyMappingMovementType } from '../../models/api/imports/mymoney-mapping-api.model';
 
 // El export de MyMoney es siempre en guaraníes
 const GUARANI_CURRENCY_ID = 4;
@@ -18,6 +20,31 @@ interface IssueView {
   path: string;
   message: string;
 }
+
+interface GroupView {
+  label: string;
+  total: MyMoneyKindTotalApiModel;
+  tone: string;
+}
+
+const MOVEMENT_TYPE_LABELS: Record<number, string> = {
+  [MyMoneyMappingMovementType.Expense]: 'myMoneyImport.expense',
+  [MyMoneyMappingMovementType.Income]: 'myMoneyImport.income',
+  [MyMoneyMappingMovementType.Saving]: 'myMoneyImport.savings',
+};
+
+const emptyTotals = (): MyMoneyTotalsApiModel => ({
+  movementCount: 0,
+  incomeCount: 0,
+  expenseCount: 0,
+  income: 0,
+  expense: 0,
+  savingCount: 0,
+  savingDeposit: 0,
+  savingWithdrawal: 0,
+  savingYield: 0,
+  net: 0,
+});
 
 interface YearView {
   year: string;
@@ -54,17 +81,11 @@ export class MyMoneyImportComponent {
   protected hasImportError = computed(() => !!this.importsStore.myMoneyImportError());
   protected importErrors = computed(() => this.toIssueViews(this.importResult()?.errors ?? []));
   // Grupos del resumen del import en el orden en que se muestran
-  protected importGroups = computed(() => {
-    const classification = this.importResult()?.classification;
-    if (!classification) return [];
-    return [
-      { label: 'myMoneyImport.result.consumption', total: classification.consumption, tone: '' },
-      { label: 'myMoneyImport.result.transfer', total: classification.transfer, tone: '' },
-      { label: 'myMoneyImport.result.income', total: classification.income, tone: '' },
-      { label: 'myMoneyImport.result.refund', total: classification.refund, tone: '' },
-      { label: 'myMoneyImport.result.unclassified', total: classification.unclassified, tone: classification.unclassified.count > 0 ? 'text-warning' : '' },
-    ];
-  });
+  protected importGroups = computed(() => this.toGroups(this.importResult()?.classification ?? null));
+  // Lo que haría importar el archivo contra lo ya importado (#286)
+  protected plan = computed(() => this.preview()?.importPlan ?? null);
+  protected planGroups = computed(() => this.toGroups(this.plan()?.classification ?? null));
+  protected hasSavings = computed(() => (this.summary()?.totals.savingCount ?? 0) > 0);
 
   private language = toSignal(
     this.translate.onLangChange.pipe(map(event => event.lang), startWith(this.translate.getCurrentLang())),
@@ -83,7 +104,7 @@ export class MyMoneyImportComponent {
     const byYear = new Map<string, YearView>();
     summary.months.forEach(m => {
       const year = m.month.slice(0, 4);
-      const view = byYear.get(year) ?? { year, months: [], totals: { movementCount: 0, incomeCount: 0, expenseCount: 0, income: 0, expense: 0, net: 0 } };
+      const view = byYear.get(year) ?? { year, months: [], totals: emptyTotals() };
       const label = new Date(+year, +m.month.slice(5, 7) - 1, 1).toLocaleDateString(locale, { month: 'long' });
       view.months.push({ ...m, label });
       view.totals.movementCount += m.movementCount;
@@ -91,6 +112,10 @@ export class MyMoneyImportComponent {
       view.totals.expenseCount += m.expenseCount;
       view.totals.income += m.income;
       view.totals.expense += m.expense;
+      view.totals.savingCount += m.savingCount;
+      view.totals.savingDeposit += m.savingDeposit;
+      view.totals.savingWithdrawal += m.savingWithdrawal;
+      view.totals.savingYield += m.savingYield;
       view.totals.net += m.net;
       byYear.set(year, view);
     });
@@ -109,6 +134,10 @@ export class MyMoneyImportComponent {
 
   protected incomeCategories = computed(() => (this.summary()?.categories ?? []).filter(c => c.type === 'income'));
   protected expenseCategories = computed(() => (this.summary()?.categories ?? []).filter(c => c.type === 'expense'));
+  protected savingCategories = computed(() => (this.summary()?.categories ?? []).filter(c => c.type === 'saving'));
+
+  protected kindLabel = (kind: number): string => MyMoneyCategoryKindLabels[kind as MyMoneyCategoryKind] ?? '';
+  protected movementTypeLabel = (movementType: number): string => MOVEMENT_TYPE_LABELS[movementType] ?? '';
 
   constructor() {
     this.currencyStore.loadCurrencies();
@@ -120,8 +149,8 @@ export class MyMoneyImportComponent {
     this.selectedFile.set(file ?? null);
     if (file) {
       this.importsStore.clearMyMoneyPreview();
-      this.importsStore.previewMyMoney(file);
-      this.importsStore.syncCategoryMappings(file);
+      // Primero el preview (muestra qué categorías se van a agregar y con qué mapeo) y después el sync
+      this.importsStore.previewMyMoney({ file, onLoaded: () => this.importsStore.syncCategoryMappings(file) });
     } else {
       this.importsStore.clearMyMoneyPreview();
       this.importsStore.clearCategorySync();
@@ -148,6 +177,27 @@ export class MyMoneyImportComponent {
     const date = new Date(value);
     return isNaN(date.getTime()) ? value : date.toLocaleString(this.locale(), { dateStyle: 'medium', timeStyle: 'short' });
   };
+
+  // Grupos por clasificación y, si hay, ahorros por dirección (los rendimientos no se guardan)
+  private toGroups(classification: MyMoneyImportClassificationApiModel | null): GroupView[] {
+    if (!classification) return [];
+    const groups: GroupView[] = [
+      { label: 'myMoneyImport.result.consumption', total: classification.consumption, tone: '' },
+      { label: 'myMoneyImport.result.transfer', total: classification.transfer, tone: '' },
+      { label: 'myMoneyImport.result.income', total: classification.income, tone: '' },
+      { label: 'myMoneyImport.result.refund', total: classification.refund, tone: '' },
+      { label: 'myMoneyImport.result.unclassified', total: classification.unclassified, tone: classification.unclassified.count > 0 ? 'text-warning' : '' },
+    ];
+    const saving = classification.saving;
+    if (saving && saving.deposit.count + saving.withdrawal.count + saving.yield.count > 0) {
+      groups.push(
+        { label: 'myMoneyImport.result.savingDeposit', total: saving.deposit, tone: 'text-base-content/70' },
+        { label: 'myMoneyImport.result.savingWithdrawal', total: saving.withdrawal, tone: 'text-base-content/70' },
+        { label: 'myMoneyImport.result.savingYield', total: saving.yield, tone: 'text-base-content/70' },
+      );
+    }
+    return groups;
+  }
 
   private toIssueViews(issues: MyMoneyIssueApiModel[]): IssueView[] {
     this.language(); // recalcular al cambiar de idioma

@@ -1561,3 +1561,32 @@ ALTER TABLE userfinancialsettings ADD COLUMN IF NOT EXISTS monthlysummaryemail B
 ALTER TABLE userfinancialsettings ADD COLUMN IF NOT EXISTS language VARCHAR(2) NOT NULL DEFAULT 'es';
 ALTER TABLE userfinancialsettings DROP CONSTRAINT IF EXISTS check_financialsettings_language;
 ALTER TABLE userfinancialsettings ADD CONSTRAINT check_financialsettings_language CHECK (language IN ('es', 'en'));
+
+-- =====================================================
+-- PARTE 36: EXPORT V2 DE MYMONEY, AHORROS (#286)
+-- =====================================================
+-- MyMoney v2 agrega el tipo "saving" con dirección: aporte (deposit), retiro (withdrawal) o
+-- rendimiento (yield). En importedmovements no cambia nada: el aporte se guarda como gasto (1), el
+-- retiro como ingreso (2) y el rendimiento no se guarda (queda en el ahorro y llega con el retiro).
+-- Las categorías de ahorro se mapean con movementtype 3 (Saving), siempre como transferencia (kind 2)
+-- y, si se elige, con el ahorro de my-events al que van (nunca cuenta ni préstamo).
+ALTER TABLE mymoneycategorymappings DROP CONSTRAINT IF EXISTS mymoneycategorymappings_movementtype_check;
+ALTER TABLE mymoneycategorymappings ADD CONSTRAINT mymoneycategorymappings_movementtype_check CHECK (movementtype IN (1, 2, 3));
+ALTER TABLE mymoneycategorymappings DROP CONSTRAINT IF EXISTS check_mymoneycategorymappings_kind;
+ALTER TABLE mymoneycategorymappings ADD CONSTRAINT check_mymoneycategorymappings_kind CHECK (
+    (movementtype = 1 AND kind IN (1, 2)) OR (movementtype = 2 AND kind IN (2, 3, 4)) OR (movementtype = 3 AND kind = 2)
+);
+ALTER TABLE mymoneycategorymappings DROP CONSTRAINT IF EXISTS check_mymoneycategorymappings_saving_target;
+ALTER TABLE mymoneycategorymappings ADD CONSTRAINT check_mymoneycategorymappings_saving_target CHECK (
+    movementtype <> 3 OR (accountid IS NULL AND loanid IS NULL)
+);
+
+-- Conciliación de un retiro de MyMoney con el cobro de un ahorro de my-events (payoutdate/payoutamount):
+-- un vínculo apunta a una cuota de ahorro, a una cuota de préstamo o (nuevo) al ahorro cobrado.
+-- Un ahorro se cobra una sola vez, así que se concilia con un solo retiro.
+ALTER TABLE importedmovementlinks ADD COLUMN IF NOT EXISTS savingsgoalid INT NULL REFERENCES savingsgoals(id) ON DELETE CASCADE;
+ALTER TABLE importedmovementlinks DROP CONSTRAINT IF EXISTS check_importedmovementlinks_single_installment;
+ALTER TABLE importedmovementlinks ADD CONSTRAINT check_importedmovementlinks_single_installment CHECK (
+    num_nonnulls(savingsinstallmentid, loaninstallmentid, savingsgoalid) = 1
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_importedmovementlinks_savingsgoal ON importedmovementlinks(savingsgoalid) WHERE savingsgoalid IS NOT NULL;

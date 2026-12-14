@@ -1,15 +1,18 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { map, startWith } from 'rxjs';
 import { CheckBoxInputComponent } from '../inputs/check-box-input/check-box-input.component';
+import { ConfirmDialogComponent, ConfirmDialogResult } from '../confirm-dialog/confirm-dialog.component';
 import { FormatterHelperService } from '../../services';
 import { useCurrencyStore, useImportsStore } from '../../store';
 import { LanguageLocales } from '../../constants';
 import {
+  MyMoneyPayoutRowApiModel,
+  MyMoneyPayoutStatus,
   MyMoneyReconciliationInstallmentApiModel,
   MyMoneyReconciliationRowApiModel,
   MyMoneyReconciliationStatus,
@@ -27,17 +30,28 @@ const STATUS_BADGES: Record<MyMoneyReconciliationStatus, string> = {
   noInstallments: 'badge-ghost',
 };
 
+const PAYOUT_BADGES: Record<MyMoneyPayoutStatus, string> = {
+  reconciled: 'badge-success',
+  matched: 'badge-info',
+  differs: 'badge-warning',
+  notPaidOut: 'badge-warning',
+  partial: 'badge-ghost',
+};
+
 // Concilia las transferencias importadas de MyMoney con las cuotas de ahorros y préstamos (#233):
 // propone la cuota de cada movimiento, muestra las diferencias en los dos sentidos y, al conciliar,
 // opcionalmente marca como pagadas las cuotas que solo estaban pagadas en MyMoney.
 @Component({
   selector: 'app-mymoney-reconciliation',
   templateUrl: './mymoney-reconciliation.component.html',
-  imports: [CommonModule, RouterModule, ReactiveFormsModule, TranslateModule, CheckBoxInputComponent],
+  imports: [CommonModule, RouterModule, ReactiveFormsModule, TranslateModule, CheckBoxInputComponent, ConfirmDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyMoneyReconciliationComponent {
+  @ViewChild(ConfirmDialogComponent) confirmDialog!: ConfirmDialogComponent;
+
   private translate = inject(TranslateService);
+  private pendingCallback: ((result: ConfirmDialogResult) => void) | null = null;
   private formatterService = inject(FormatterHelperService);
   private importsStore = useImportsStore();
   private currencyStore = useCurrencyStore();
@@ -49,6 +63,7 @@ export class MyMoneyReconciliationComponent {
   protected hasError = computed(() => !!this.importsStore.reconciliationError());
   protected applyResult = this.importsStore.reconciliationApplyResult;
   protected statusBadges = STATUS_BADGES;
+  protected payoutBadges = PAYOUT_BADGES;
 
   protected formGroup = new FormGroup({
     // Al conciliar, pagar en my-events las cuotas que solo están pagadas en MyMoney
@@ -82,6 +97,9 @@ export class MyMoneyReconciliationComponent {
   ]);
   protected paidOnlyInMyEvents = computed(() => this.reconciliation()?.paidOnlyInMyEvents ?? []);
   protected pendingInBoth = computed(() => this.reconciliation()?.pendingInBoth ?? []);
+  // Retiros de ahorros con su cobro (#286)
+  protected payouts = computed(() => this.reconciliation()?.payouts ?? []);
+  protected payoutsWithoutWithdrawal = computed(() => this.reconciliation()?.payoutsWithoutWithdrawal ?? []);
 
   constructor() {
     this.currencyStore.loadCurrencies();
@@ -102,6 +120,42 @@ export class MyMoneyReconciliationComponent {
     if (this.isApplying()) return;
     this.importsStore.unreconcile({ month: this.month(), importedMovementId: row.importedMovementId });
   };
+
+  // Conciliar con el cobro ya registrado en my-events
+  protected reconcilePayout = (row: MyMoneyPayoutRowApiModel): void => {
+    if (this.isApplying()) return;
+    this.importsStore.applyPayout({ month: this.month(), importedMovementId: row.importedMovementId, savingsGoalId: row.goal.id, registerPayout: false });
+  };
+
+  // Cobrado en MyMoney y no en my-events: registra el cobro con el monto y la fecha de MyMoney (el ahorro
+  // pasa a cobrado y sus cuotas pendientes se saltean), por eso se confirma antes
+  protected registerPayout = (row: MyMoneyPayoutRowApiModel): void => {
+    if (this.isApplying()) return;
+    this.pendingCallback = result => {
+      if (!result.confirmed) return;
+      this.importsStore.applyPayout({ month: this.month(), importedMovementId: row.importedMovementId, savingsGoalId: row.goal.id, registerPayout: true });
+    };
+    this.confirmDialog.open({
+      title: this.translate.instant('myMoneyReconciliation.registerPayoutTitle'),
+      message: this.translate.instant('myMoneyReconciliation.registerPayoutMessage', {
+        goal: row.goal.name,
+        amount: this.money(row.amount),
+        date: this.formatDate(row.date),
+      }),
+      confirmLabel: this.translate.instant('myMoneyReconciliation.registerPayout'),
+      type: 'warning',
+    });
+  };
+
+  protected unreconcilePayout = (row: MyMoneyPayoutRowApiModel): void => {
+    if (this.isApplying()) return;
+    this.importsStore.unreconcile({ month: this.month(), importedMovementId: row.importedMovementId });
+  };
+
+  protected onConfirmResult(result: ConfirmDialogResult): void {
+    this.pendingCallback?.(result);
+    this.pendingCallback = null;
+  }
 
   protected isReconcilable = (row: MyMoneyReconciliationRowApiModel): boolean => RECONCILABLE.includes(row.status);
 

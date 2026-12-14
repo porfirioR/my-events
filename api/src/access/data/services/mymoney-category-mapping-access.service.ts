@@ -57,6 +57,9 @@ export class MyMoneyCategoryMappingAccessService extends BaseAccessService imple
           isessential: request.isEssential,
           isextraordinary: request.isExtraordinary,
           needsreview: request.needsReview,
+          accountid: request.target.accountId,
+          savingsgoalid: request.target.savingsGoalId,
+          loanid: request.target.loanId,
         })),
         { onConflict: 'userid,categoryexternalid', ignoreDuplicates: true },
       );

@@ -21,6 +21,7 @@ import { CurrentUserService } from '../services/current-user.service';
 import { ImportManagerService } from '../../manager/services/import-manager.service';
 import { MyMoneyReconciliationManagerService } from '../../manager/services/mymoney-reconciliation-manager.service';
 import {
+  MyMoneyPayoutApplyResultModel,
   MyMoneyReconciliationApplyResultModel,
   MyMoneyReconciliationModel,
   MyMoneyCategoryMappingModel,
@@ -32,6 +33,7 @@ import {
   UpsertMyMoneyDescriptionRuleRequest,
 } from '../../manager/models/imports';
 import {
+  ApplyMyMoneyPayoutApiRequest,
   ApplyMyMoneyReconciliationApiRequest,
   UpdateMyMoneyCategoryMappingApiRequest,
   UpsertMyMoneyDescriptionRuleApiRequest,
@@ -53,14 +55,16 @@ export class ImportsController {
     private readonly reconciliationManagerService: MyMoneyReconciliationManagerService,
   ) {}
 
-  // Lee el export de MyMoney y devuelve el resumen por mes, sin guardar nada (#230).
-  // Un archivo inválido responde 200 con valid = false y la lista de errores, para mostrarlos en la pantalla.
+  // Lee el export de MyMoney y devuelve el resumen por mes y lo que haría importarlo, sin guardar nada
+  // (#230, #286). Un archivo inválido responde 200 con valid = false y la lista de errores, para
+  // mostrarlos en la pantalla.
   @Post('mymoney/preview')
   @HttpCode(200)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_EXPORT_SIZE } }))
-  previewMyMoney(@UploadedFile() file?: Express.Multer.File): MyMoneyPreviewModel {
+  async previewMyMoney(@UploadedFile() file?: Express.Multer.File): Promise<MyMoneyPreviewModel> {
     const upload = this.requireFile(file);
-    return this.importManagerService.previewMyMoney(upload.originalname, upload.buffer);
+    const userId = await this.currentUserService.getCurrentUserId();
+    return this.importManagerService.previewMyMoney(userId, upload.originalname, upload.buffer);
   }
 
   // Guarda los movimientos del rango del archivo sin duplicar (#232). Igual que preview, un archivo
@@ -92,6 +96,18 @@ export class ImportsController {
       installmentIds: item.installmentIds,
       markAsPaid: item.markAsPaid,
     })));
+  }
+
+  // Concilia un retiro de MyMoney con el cobro de su ahorro; con registerPayout, antes registra el cobro (#286)
+  @Post('mymoney/reconciliation/payout')
+  @HttpCode(200)
+  async applyPayout(@Body() apiRequest: ApplyMyMoneyPayoutApiRequest): Promise<MyMoneyPayoutApplyResultModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    return this.reconciliationManagerService.applyPayout(userId, apiRequest.month, {
+      importedMovementId: apiRequest.importedMovementId,
+      savingsGoalId: apiRequest.savingsGoalId,
+      registerPayout: apiRequest.registerPayout,
+    });
   }
 
   @Delete('mymoney/reconciliation/:importedMovementId')

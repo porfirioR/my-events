@@ -142,6 +142,18 @@
                   <dt class="text-base-content/60">{{ 'myMoneyImport.result.unchanged' | translate }}</dt>
                   <dd class="text-lg font-semibold tabular-nums">{{ r.unchanged }}</dd>
                 </div>
+                @if (r.rematched > 0) {
+                  <div>
+                    <dt class="text-base-content/60">{{ 'myMoneyImport.result.rematched' | translate }}</dt>
+                    <dd class="text-lg font-semibold tabular-nums">{{ r.rematched }}</dd>
+                  </div>
+                }
+                @if (r.skippedYields > 0) {
+                  <div>
+                    <dt class="text-base-content/60">{{ 'myMoneyImport.result.skippedYields' | translate }}</dt>
+                    <dd class="text-lg font-semibold tabular-nums">{{ r.skippedYields }}</dd>
+                  </div>
+                }
               </dl>
               <ul class="mt-4 divide-y divide-base-300/60 text-sm">
                 @for (g of importGroups(); track g.label) {
@@ -161,6 +173,138 @@
           }
         }
       </article>
+
+      <!-- Qué haría importar el archivo (#286): se calcula contra lo ya importado, sin guardar nada -->
+      @if (plan(); as pl) {
+        <article class="bg-base-100 rounded-xl shadow-sm border border-base-300/60 p-5 space-y-4" aria-labelledby="plan-heading">
+          <div>
+            <h2 id="plan-heading" class="font-semibold text-base-content">{{ 'myMoneyImport.plan.title' | translate }}</h2>
+            <p class="text-xs text-base-content/60 mt-1">{{ 'myMoneyImport.plan.hint' | translate }}</p>
+          </div>
+          <dl class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-sm">
+            @for (item of [
+              { label: 'myMoneyImport.result.created', value: pl.created },
+              { label: 'myMoneyImport.result.updated', value: pl.updated },
+              { label: 'myMoneyImport.result.rematched', value: pl.rematched },
+              { label: 'myMoneyImport.result.deleted', value: pl.deleted },
+              { label: 'myMoneyImport.result.unchanged', value: pl.unchanged },
+              { label: 'myMoneyImport.result.skippedYields', value: pl.skippedYields }
+            ]; track item.label) {
+              <div>
+                <dt class="text-base-content/60">{{ item.label | translate }}</dt>
+                <dd class="text-lg font-semibold tabular-nums">{{ item.value }}</dd>
+              </div>
+            }
+          </dl>
+
+          @if (pl.reconciledToDelete.length > 0) {
+            <div role="alert" class="alert alert-error alert-soft text-sm flex-col items-start">
+              <span class="font-medium">
+                <i class="fas fa-link-slash mr-1" aria-hidden="true"></i>
+                {{ 'myMoneyImport.plan.reconciledToDelete' | translate: { count: pl.reconciledToDelete.length } }}
+              </span>
+              <ul class="space-y-1">
+                @for (m of pl.reconciledToDelete; track $index) {
+                  <li>{{ formatDate(m.date) }} · {{ money(m.amount) }} · {{ m.note || '—' }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (pl.savingsToLoan.length > 0) {
+            <div role="alert" class="alert alert-warning alert-soft text-sm flex-col items-start">
+              <span class="font-medium">
+                <i class="fas fa-triangle-exclamation mr-1" aria-hidden="true"></i>
+                {{ 'myMoneyImport.plan.savingsToLoan' | translate: { count: pl.savingsToLoan.length } }}
+              </span>
+              <ul class="space-y-1">
+                @for (m of pl.savingsToLoan; track $index) {
+                  <li>{{ formatDate(m.date) }} · {{ money(m.amount) }} · {{ m.note }} → <code>{{ m.pattern }}</code></li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (pl.rematches.length > 0) {
+            <details class="rounded-lg border border-info/40 p-3 text-sm">
+              <summary class="cursor-pointer font-medium text-info">
+                <i class="fas fa-rotate mr-1" aria-hidden="true"></i>
+                {{ 'myMoneyImport.plan.rematches' | translate: { count: pl.rematches.length } }}
+              </summary>
+              <ul class="mt-2 space-y-1">
+                @for (m of pl.rematches; track $index) {
+                  <li>
+                    {{ formatDate(m.previousDate) }} → {{ formatDate(m.date) }} · {{ money(m.amount) }} · {{ m.note || '—' }}
+                    @if (m.reconciled) {
+                      <span class="badge badge-success badge-soft badge-xs ml-1">{{ 'myMoneyImport.plan.keepsReconciliation' | translate }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+
+          @if (pl.newCategories.length > 0) {
+            <div>
+              <h3 class="text-sm font-medium">{{ 'myMoneyImport.plan.newCategories' | translate: { count: pl.newCategories.length } }}</h3>
+              <div class="overflow-x-auto mt-2">
+                <table class="table table-sm">
+                  <thead>
+                    <tr>
+                      <th>{{ 'myMoneyMapping.categoryColumn' | translate }}</th>
+                      <th>{{ 'myMoneyImport.plan.type' | translate }}</th>
+                      <th>{{ 'myMoneyMapping.kind' | translate }}</th>
+                      <th>{{ 'myMoneyImport.plan.origin' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (c of pl.newCategories; track c.categoryExternalId) {
+                      <tr>
+                        <td>{{ categoryName(c.categoryName) }}</td>
+                        <td>{{ movementTypeLabel(c.movementType) | translate }}</td>
+                        <td>
+                          {{ kindLabel(c.kind) | translate }}
+                          @if (c.isEssential) {
+                            <span class="badge badge-ghost badge-xs ml-1">{{ 'myMoneyMapping.essential' | translate }}</span>
+                          }
+                          @if (c.isExtraordinary) {
+                            <span class="badge badge-ghost badge-xs ml-1">{{ 'myMoneyMapping.extraordinary' | translate }}</span>
+                          }
+                          @if (c.accountId !== null || c.savingsGoalId !== null || c.loanId !== null) {
+                            <span class="badge badge-ghost badge-xs ml-1">{{ 'myMoneyImport.plan.withTarget' | translate }}</span>
+                          }
+                        </td>
+                        <td>
+                          @if (c.inheritedFrom.length > 0) {
+                            {{ 'myMoneyImport.plan.inheritedFrom' | translate: { names: c.inheritedFrom.join(', ') } }}
+                          } @else {
+                            {{ 'myMoneyImport.plan.byDefault' | translate }}
+                          }
+                          @if (c.needsReview) {
+                            <span class="badge badge-warning badge-soft badge-xs ml-1">{{ 'myMoneyMapping.needsReview' | translate }}</span>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+
+          <ul class="divide-y divide-base-300/60 text-sm">
+            @for (g of planGroups(); track g.label) {
+              <li class="flex items-center justify-between gap-3 py-2" [ngClass]="g.tone">
+                <span>{{ g.label | translate }}</span>
+                <span class="text-right">
+                  <span class="tabular-nums font-medium">{{ money(g.total.amount) }}</span>
+                  <span class="block text-xs text-base-content/60">{{ 'myMoneyImport.movementsCount' | translate: { count: g.total.count } }}</span>
+                </span>
+              </li>
+            }
+          </ul>
+        </article>
+      }
 
       <!-- Totales -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -186,6 +330,25 @@
           </p>
         </div>
       </div>
+
+      <!-- Ahorros: aportes, retiros y rendimientos por separado -->
+      @if (hasSavings()) {
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-base-100 rounded-xl border border-base-300/60 p-4">
+            <p class="text-xs text-base-content/60">{{ 'myMoneyImport.savingDeposit' | translate }}</p>
+            <p class="text-lg font-semibold tabular-nums">{{ money(s.totals.savingDeposit) }}</p>
+          </div>
+          <div class="bg-base-100 rounded-xl border border-base-300/60 p-4">
+            <p class="text-xs text-base-content/60">{{ 'myMoneyImport.savingWithdrawal' | translate }}</p>
+            <p class="text-lg font-semibold tabular-nums">{{ money(s.totals.savingWithdrawal) }}</p>
+          </div>
+          <div class="bg-base-100 rounded-xl border border-base-300/60 p-4">
+            <p class="text-xs text-base-content/60">{{ 'myMoneyImport.savingYield' | translate }}</p>
+            <p class="text-lg font-semibold tabular-nums">{{ money(s.totals.savingYield) }}</p>
+            <p class="text-xs text-base-content/60">{{ 'myMoneyImport.savingYieldHint' | translate }}</p>
+          </div>
+        </div>
+      }
 
       <!-- Avisos que no bloquean -->
       @if (warnings().length > 0) {
@@ -217,6 +380,9 @@
                 <th class="text-right">{{ 'myMoneyImport.movements' | translate }}</th>
                 <th class="text-right">{{ 'myMoneyImport.income' | translate }}</th>
                 <th class="text-right">{{ 'myMoneyImport.expense' | translate }}</th>
+                @if (hasSavings()) {
+                  <th class="text-right">{{ 'myMoneyImport.savingNet' | translate }}</th>
+                }
                 <th class="text-right">{{ 'myMoneyImport.net' | translate }}</th>
               </tr>
             </thead>
@@ -228,6 +394,9 @@
                     <td class="text-right tabular-nums">{{ m.movementCount }}</td>
                     <td class="text-right tabular-nums">{{ money(m.income) }}</td>
                     <td class="text-right tabular-nums">{{ money(m.expense) }}</td>
+                    @if (hasSavings()) {
+                      <td class="text-right tabular-nums">{{ money(m.savingDeposit - m.savingWithdrawal) }}</td>
+                    }
                     <td class="text-right tabular-nums" [ngClass]="{ 'text-error': m.net < 0 }">{{ money(m.net) }}</td>
                   </tr>
                 }
@@ -236,6 +405,9 @@
                   <td class="text-right tabular-nums">{{ y.totals.movementCount }}</td>
                   <td class="text-right tabular-nums">{{ money(y.totals.income) }}</td>
                   <td class="text-right tabular-nums">{{ money(y.totals.expense) }}</td>
+                  @if (hasSavings()) {
+                    <td class="text-right tabular-nums">{{ money(y.totals.savingDeposit - y.totals.savingWithdrawal) }}</td>
+                  }
                   <td class="text-right tabular-nums" [ngClass]="{ 'text-error': y.totals.net < 0 }">{{ money(y.totals.net) }}</td>
                 </tr>
               </tbody>
@@ -275,6 +447,36 @@
             </div>
           }
         </div>
+        @if (savingCategories().length > 0) {
+          <div class="mt-6">
+            <h3 class="text-sm font-medium mb-2">{{ 'myMoneyImport.savings' | translate }}</h3>
+            <div class="overflow-x-auto">
+              <table class="table table-sm">
+                <thead>
+                  <tr>
+                    <th>{{ 'myMoneyMapping.categoryColumn' | translate }}</th>
+                    <th class="text-right">{{ 'myMoneyImport.savingDeposit' | translate }}</th>
+                    <th class="text-right">{{ 'myMoneyImport.savingWithdrawal' | translate }}</th>
+                    <th class="text-right">{{ 'myMoneyImport.savingYield' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of savingCategories(); track c.id) {
+                    <tr [ngClass]="c.movementCount === 0 ? 'text-base-content/40' : ''">
+                      <td>
+                        {{ categoryName(c.name) }}
+                        <span class="block text-xs text-base-content/60">{{ 'myMoneyImport.movementsCount' | translate: { count: c.movementCount } }}</span>
+                      </td>
+                      <td class="text-right tabular-nums">{{ money(c.deposited) }}</td>
+                      <td class="text-right tabular-nums">{{ money(c.withdrawn) }}</td>
+                      <td class="text-right tabular-nums">{{ money(c.yielded) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
       </article>
     }
   }

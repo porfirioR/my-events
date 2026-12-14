@@ -5,6 +5,8 @@ import { MyMoneyIssueApiModel } from './mymoney-preview-api.model';
 export enum MyMoneyMappingMovementType {
   Expense = 1,
   Income = 2,
+  // Categorías de ahorro (#286): siempre transferencia, solo se elige el ahorro
+  Saving = 3,
 }
 
 // Transfer = plata que solo cambia de lugar (ahorro, préstamo): no es consumo ni ingreso
@@ -18,6 +20,7 @@ export enum MyMoneyCategoryKind {
 export const MyMoneyKindsByMovementType: Record<MyMoneyMappingMovementType, MyMoneyCategoryKind[]> = {
   [MyMoneyMappingMovementType.Expense]: [MyMoneyCategoryKind.Consumption, MyMoneyCategoryKind.Transfer],
   [MyMoneyMappingMovementType.Income]: [MyMoneyCategoryKind.Income, MyMoneyCategoryKind.Transfer, MyMoneyCategoryKind.Refund],
+  [MyMoneyMappingMovementType.Saving]: [MyMoneyCategoryKind.Transfer],
 };
 
 export const MyMoneyCategoryKindLabels: Record<MyMoneyCategoryKind, string> = {
@@ -43,6 +46,8 @@ export interface MyMoneyCategoryMappingApiModel extends MyMoneyLinkTargetApiMode
   isEssential: boolean;
   isExtraordinary: boolean;
   needsReview: boolean;
+  // Movimientos importados en esta categoría: 0 = sin uso
+  movementCount: number;
 }
 
 export interface MyMoneyCategorySyncApiModel {

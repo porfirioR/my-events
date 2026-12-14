@@ -5,6 +5,7 @@ import { catchError, concatMap, exhaustMap, mergeMap, of, pipe, switchMap, tap }
 import { MyMoneyPreviewApiModel } from '../models/api/imports/mymoney-preview-api.model';
 import { MyMoneyImportResultApiModel } from '../models/api/imports/mymoney-import-api.model';
 import {
+  ApplyMyMoneyPayoutApiRequest,
   ApplyMyMoneyReconciliationApiRequest,
   MyMoneyReconciliationApiModel,
   MyMoneyReconciliationApplyResultApiModel,
@@ -88,12 +89,17 @@ export const ImportsStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
   withMethods((store, importApiService = inject(ImportApiService)) => ({
-    previewMyMoney: rxMethod<File>(
+    // onLoaded corre cuando el preview ya llegó: el preview compara contra el mapeo guardado, así que lo
+    // que cambie el mapeo (sincronizar categorías) tiene que ir después
+    previewMyMoney: rxMethod<{ file: File; onLoaded?: () => void }>(
       pipe(
         tap(() => patchState(store, { isMyMoneyPreviewLoading: true, myMoneyPreviewError: null, myMoneyPreview: null })),
-        switchMap(file =>
+        switchMap(({ file, onLoaded }) =>
           importApiService.previewMyMoney(file).pipe(
-            tap(myMoneyPreview => patchState(store, { myMoneyPreview, isMyMoneyPreviewLoading: false })),
+            tap(myMoneyPreview => {
+              patchState(store, { myMoneyPreview, isMyMoneyPreviewLoading: false });
+              onLoaded?.();
+            }),
             catchError(() => {
               patchState(store, { myMoneyPreviewError: 'Failed to read MyMoney export', isMyMoneyPreviewLoading: false });
               return of(null);
@@ -133,6 +139,22 @@ export const ImportsStore = signalStore(
               reconciliationApplyResult: result,
               isReconciliationApplying: false,
             })),
+            catchError(() => {
+              patchState(store, { isReconciliationApplying: false });
+              return of(null);
+            }),
+          ),
+        ),
+      ),
+    ),
+
+    // Concilia un retiro con el cobro de su ahorro (#286); la respuesta trae la conciliación actualizada
+    applyPayout: rxMethod<ApplyMyMoneyPayoutApiRequest>(
+      pipe(
+        tap(() => patchState(store, { isReconciliationApplying: true, reconciliationApplyResult: null })),
+        exhaustMap(request =>
+          importApiService.applyPayout(request).pipe(
+            tap(({ reconciliation }) => patchState(store, { reconciliation, isReconciliationApplying: false })),
             catchError(() => {
               patchState(store, { isReconciliationApplying: false });
               return of(null);

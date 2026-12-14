@@ -1,6 +1,8 @@
-// Respuesta de POST imports/mymoney/preview (#230): lectura del export de MyMoney sin guardar nada
+// Respuesta de POST imports/mymoney/preview (#230): lectura del export de MyMoney (versión 2) sin guardar nada
 
-export type MyMoneyMovementType = 'income' | 'expense';
+import { MyMoneyImportPlanApiModel } from './mymoney-import-api.model';
+
+export type MyMoneyMovementType = 'income' | 'expense' | 'saving';
 
 // code se traduce con myMoneyImport.issues.<code>; path dice dónde está el problema en el archivo
 export interface MyMoneyIssueApiModel {
@@ -15,6 +17,12 @@ export interface MyMoneyTotalsApiModel {
   expenseCount: number;
   income: number;
   expense: number;
+  // Ahorros (#286) por dirección
+  savingCount: number;
+  savingDeposit: number;
+  savingWithdrawal: number;
+  savingYield: number;
+  // income - expense - aportes + retiros
   net: number;
 }
 
@@ -29,7 +37,11 @@ export interface MyMoneyCategorySummaryApiModel {
   type: MyMoneyMovementType;
   active: boolean;
   movementCount: number;
+  // Ahorros: aportes - retiros
   total: number;
+  deposited: number;
+  withdrawn: number;
+  yielded: number;
 }
 
 export interface MyMoneySummaryApiModel {
@@ -50,4 +62,6 @@ export interface MyMoneyPreviewApiModel {
   errors: MyMoneyIssueApiModel[];
   warnings: MyMoneyIssueApiModel[];
   summary: MyMoneySummaryApiModel | null;
+  // Qué haría importarlo contra lo ya importado (#286)
+  importPlan: MyMoneyImportPlanApiModel | null;
 }

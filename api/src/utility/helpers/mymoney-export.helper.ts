@@ -1,18 +1,25 @@
 // Lectura del export de MyMoney (#230, epic #213). Contrato definido en MyMoney (src/app/models/my-events-export.model.ts):
 // si MyMoney cambia el formato de forma incompatible sube la versión, y acá hay que soportarla explícitamente.
+// Solo la versión 2 (#286): tipo saving con direction (aporte, retiro o rendimiento) y earnsInterest en sus
+// categorías. MyMoney ya no emite la versión 1.
 export const MYMONEY_EXPORT_FORMAT = 'mymoney-export';
-export const MYMONEY_EXPORT_VERSION = 1;
+export const MYMONEY_EXPORT_VERSION = 2;
 export const MYMONEY_EXPORT_CURRENCY = 'PYG';
 // Más errores que estos no ayudan: con un archivo mal armado se cortaría la lista
 export const MYMONEY_MAX_ISSUES = 50;
 
-export type MyMoneyMovementType = 'income' | 'expense';
+export type MyMoneyMovementType = 'income' | 'expense' | 'saving';
+// deposit: plata que entra al ahorro; withdrawal: plata que sale (ya incluye el rendimiento);
+// yield: interés ganado, queda dentro del ahorro hasta el retiro
+export type MyMoneySavingDirection = 'deposit' | 'withdrawal' | 'yield';
 
 export interface MyMoneyCategory {
   id: string;
   name: string;
   type: MyMoneyMovementType;
   active: boolean;
+  // Solo en categorías de ahorro; false en el resto
+  earnsInterest: boolean;
 }
 
 export interface MyMoneyMovement {
@@ -22,9 +29,11 @@ export interface MyMoneyMovement {
   date: string;
   type: MyMoneyMovementType;
   categoryId: string;
-  // Siempre positivo; el tipo dice si entra o sale
+  // Positivo; el tipo (y en ahorros la dirección) dice si entra o sale. Solo un rendimiento puede ser negativo (o cero).
   amount: number;
   memorandum: string;
+  // Solo en movimientos de ahorro (deposit si no viene); null en el resto
+  direction: MyMoneySavingDirection | null;
 }
 
 export interface MyMoneyRelatedGroup {
@@ -64,7 +73,13 @@ export interface MyMoneyTotals {
   expenseCount: number;
   income: number;
   expense: number;
-  // income - expense
+  // Movimientos de ahorro por dirección
+  savingCount: number;
+  savingDeposit: number;
+  savingWithdrawal: number;
+  savingYield: number;
+  // income - expense - aportes + retiros: lo que quedó disponible, como el mes de MyMoney. El rendimiento
+  // no suma: queda en el ahorro y llega con el retiro.
   net: number;
 }
 
@@ -79,7 +94,12 @@ export interface MyMoneyCategorySummary {
   type: MyMoneyMovementType;
   active: boolean;
   movementCount: number;
+  // Ahorros: aportes - retiros (sin rendimientos)
   total: number;
+  // Solo ahorros (0 en el resto)
+  deposited: number;
+  withdrawn: number;
+  yielded: number;
 }
 
 export interface MyMoneySummary {
@@ -96,7 +116,8 @@ export interface MyMoneySummary {
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const MOVEMENT_TYPES: MyMoneyMovementType[] = ['income', 'expense'];
+const MOVEMENT_TYPES: MyMoneyMovementType[] = ['income', 'expense', 'saving'];
+const SAVING_DIRECTIONS: MyMoneySavingDirection[] = ['deposit', 'withdrawal', 'yield'];
 
 type Json = Record<string, unknown>;
 
@@ -205,7 +226,7 @@ export class MyMoneyExportHelper {
 
     const totals = MyMoneyExportHelper.emptyTotals();
     const byCategory = new Map<string, MyMoneyCategorySummary>(
-      data.categories.map(c => [c.id, { id: c.id, name: c.name, type: c.type, active: c.active, movementCount: 0, total: 0 }]),
+      data.categories.map(c => [c.id, { id: c.id, name: c.name, type: c.type, active: c.active, movementCount: 0, total: 0, deposited: 0, withdrawn: 0, yielded: 0 }]),
     );
 
     data.movements.forEach(m => {
@@ -214,7 +235,17 @@ export class MyMoneyExportHelper {
       MyMoneyExportHelper.addTo(months.get(m.date.slice(0, 7))!, m);
       const category = byCategory.get(m.categoryId)!;
       category.movementCount++;
-      category.total += m.amount;
+      if (m.type !== 'saving') {
+        category.total += m.amount;
+      } else if (m.direction === 'withdrawal') {
+        category.withdrawn += m.amount;
+        category.total -= m.amount;
+      } else if (m.direction === 'yield') {
+        category.yielded += m.amount;
+      } else {
+        category.deposited += m.amount;
+        category.total += m.amount;
+      }
     });
 
     return {
@@ -272,9 +303,17 @@ export class MyMoneyExportHelper {
       if (!isNonEmptyString(item.name)) { errors.add('required', `${path}.name`); ok = false; }
       if (!MOVEMENT_TYPES.includes(item.type as MyMoneyMovementType)) { errors.add('invalidType', `${path}.type`, { value: describe(item.type) }); ok = false; }
       if (item.active !== undefined && typeof item.active !== 'boolean') { errors.add('invalidBoolean', `${path}.active`, { value: describe(item.active) }); ok = false; }
+      if (item.earnsInterest !== undefined && typeof item.earnsInterest !== 'boolean') { errors.add('invalidBoolean', `${path}.earnsInterest`, { value: describe(item.earnsInterest) }); ok = false; }
       if (isNonEmptyString(item.id)) seen.add(item.id);
       if (!ok) return;
-      result.push({ id: item.id as string, name: (item.name as string).trim(), type: item.type as MyMoneyMovementType, active: item.active !== false });
+      const type = item.type as MyMoneyMovementType;
+      result.push({
+        id: item.id as string,
+        name: (item.name as string).trim(),
+        type,
+        active: item.active !== false,
+        earnsInterest: type === 'saving' && item.earnsInterest === true,
+      });
     });
     return result;
   }
@@ -306,10 +345,26 @@ export class MyMoneyExportHelper {
         ok = false;
       }
 
-      if (!MOVEMENT_TYPES.includes(item.type as MyMoneyMovementType)) { errors.add('invalidType', `${path}.type`, { value: describe(item.type) }); ok = false; }
+      const typeValid = MOVEMENT_TYPES.includes(item.type as MyMoneyMovementType);
+      if (!typeValid) { errors.add('invalidType', `${path}.type`, { value: describe(item.type) }); ok = false; }
 
-      // Guaraníes: enteros mayores a cero
-      if (typeof item.amount !== 'number' || !Number.isInteger(item.amount) || item.amount <= 0) {
+      // Solo los ahorros tienen dirección; si no viene es un aporte
+      let direction: MyMoneySavingDirection | null = null;
+      if (item.type === 'saving' && typeValid) {
+        direction = item.direction === undefined ? 'deposit' : item.direction as MyMoneySavingDirection;
+        if (!SAVING_DIRECTIONS.includes(direction)) {
+          errors.add('invalidDirection', `${path}.direction`, { value: describe(item.direction) });
+          ok = false;
+        }
+      } else if (item.direction !== undefined && typeValid) {
+        errors.add('unexpectedDirection', `${path}.direction`, { value: describe(item.direction), type: item.type as string });
+        ok = false;
+      }
+
+      // Guaraníes: enteros mayores a cero. MyMoney exporta el rendimiento con su signo: puede ser negativo
+      // (pérdida) o cero, y no se guarda, así que no tiene que invalidar el archivo.
+      const isYield = direction === 'yield';
+      if (typeof item.amount !== 'number' || !Number.isInteger(item.amount) || (item.amount <= 0 && !isYield)) {
         errors.add('invalidAmount', `${path}.amount`, { value: describe(item.amount) });
         ok = false;
       }
@@ -322,7 +377,7 @@ export class MyMoneyExportHelper {
       const category = isNonEmptyString(item.categoryId) ? categoryById.get(item.categoryId) : undefined;
       if (!isNonEmptyString(item.categoryId)) { errors.add('required', `${path}.categoryId`); ok = false; }
       else if (!category) { errors.add('unknownCategory', `${path}.categoryId`, { value: item.categoryId }); ok = false; }
-      else if (MOVEMENT_TYPES.includes(item.type as MyMoneyMovementType) && category.type !== item.type) {
+      else if (typeValid && category.type !== item.type) {
         // No bloquea: se cuenta según el tipo del movimiento, como en MyMoney
         warnings.add('categoryTypeMismatch', `${path}.categoryId`, { value: category.name, type: item.type as string, categoryType: category.type });
       }
@@ -335,6 +390,7 @@ export class MyMoneyExportHelper {
         categoryId: item.categoryId as string,
         amount: item.amount as number,
         memorandum: ((item.memorandum as string | undefined) ?? '').trim(),
+        direction,
       });
     });
     return result;
@@ -385,11 +441,33 @@ export class MyMoneyExportHelper {
     return true;
   }
 
-  private static emptyTotals = (): MyMoneyTotals => ({ movementCount: 0, incomeCount: 0, expenseCount: 0, income: 0, expense: 0, net: 0 });
+  private static emptyTotals = (): MyMoneyTotals => ({
+    movementCount: 0,
+    incomeCount: 0,
+    expenseCount: 0,
+    income: 0,
+    expense: 0,
+    savingCount: 0,
+    savingDeposit: 0,
+    savingWithdrawal: 0,
+    savingYield: 0,
+    net: 0,
+  });
 
   private static addTo(totals: MyMoneyTotals, movement: MyMoneyMovement): void {
     totals.movementCount++;
-    if (movement.type === 'income') {
+    if (movement.type === 'saving') {
+      totals.savingCount++;
+      if (movement.direction === 'withdrawal') {
+        totals.savingWithdrawal += movement.amount;
+        totals.net += movement.amount;
+      } else if (movement.direction === 'yield') {
+        totals.savingYield += movement.amount;
+      } else {
+        totals.savingDeposit += movement.amount;
+        totals.net -= movement.amount;
+      }
+    } else if (movement.type === 'income') {
       totals.incomeCount++;
       totals.income += movement.amount;
       totals.net += movement.amount;

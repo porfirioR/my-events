@@ -3,7 +3,8 @@
 # este workflow hace de reloj y llama al endpoint protegido con el secreto compartido.
 #
 # Secretos del repositorio:
-#   API_BASE_URL  URL de la app, sin barra final (ej. https://kind-coast-0bf3d7c10.azurestaticapps.net)
+#   API_BASE_URL  URL de la app, sin barra final: https://kind-coast-0bf3d7c10.4.azurestaticapps.net
+#                 (el número antes de azurestaticapps.net es la región; sin él Azure responde 404)
 #   JOBS_SECRET   el mismo valor configurado en la Static Web App (Configuration → Application settings)
 name: Monthly financial summary
 

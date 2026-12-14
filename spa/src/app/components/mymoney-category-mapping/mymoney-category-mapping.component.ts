@@ -44,6 +44,8 @@ interface MappingGroup {
   title: string;
   hint: string;
   rows: MappingRow[];
+  // Ahorros (#286): siempre transferencia, solo se elige el ahorro
+  isSaving: boolean;
 }
 
 // Clasificación de las categorías de MyMoney y patrones de descripción (#231).
@@ -84,6 +86,8 @@ export class MyMoneyCategoryMappingComponent {
   protected isRuleSaving = this.importsStore.isDescriptionRuleSaving;
 
   protected onlyPending = signal(false);
+  // Antes de sincronizar las categorías no hay ninguna de ahorro: no se muestra la card vacía
+  private hasSavingCategories = computed(() => this.mappings().some(mapping => mapping.movementType === MyMoneyMappingMovementType.Saving));
   protected pendingCount = computed(() => this.mappings().filter(mapping => mapping.needsReview).length);
 
   // Formulario de patrón: editingRuleId null = nuevo
@@ -111,6 +115,7 @@ export class MyMoneyCategoryMappingComponent {
     return {
       [MyMoneyMappingMovementType.Expense]: options(MyMoneyMappingMovementType.Expense),
       [MyMoneyMappingMovementType.Income]: options(MyMoneyMappingMovementType.Income),
+      [MyMoneyMappingMovementType.Saving]: options(MyMoneyMappingMovementType.Saving),
     };
   });
 
@@ -130,6 +135,15 @@ export class MyMoneyCategoryMappingComponent {
     ...this.targetOptions(),
   ]);
 
+  // Una categoría de ahorro solo va a un ahorro (la api rechaza cuenta o préstamo)
+  protected savingTargetOptions = computed<KeyValueViewModel[]>(() => {
+    this.language();
+    return [
+      new KeyValueViewModel(NO_TARGET, this.translate.instant('myMoneyMapping.noSavingsGoal'), ''),
+      ...this.savingsStore.goals().map(goal => new KeyValueViewModel(`goal:${goal.id}`, goal.name, '')),
+    ];
+  });
+
   protected groups = computed<MappingGroup[]>(() => {
     const visible = this.mappings()
       .filter(mapping => !this.onlyPending() || mapping.needsReview)
@@ -139,13 +153,21 @@ export class MyMoneyCategoryMappingComponent {
         title: 'myMoneyMapping.expenseCategories',
         hint: 'myMoneyMapping.expenseHint',
         rows: visible.filter(row => row.mapping.movementType === MyMoneyMappingMovementType.Expense),
+        isSaving: false,
       },
       {
         title: 'myMoneyMapping.incomeCategories',
         hint: 'myMoneyMapping.incomeHint',
         rows: visible.filter(row => row.mapping.movementType === MyMoneyMappingMovementType.Income),
+        isSaving: false,
       },
-    ];
+      {
+        title: 'myMoneyMapping.savingCategories',
+        hint: 'myMoneyMapping.savingHint',
+        rows: visible.filter(row => row.mapping.movementType === MyMoneyMappingMovementType.Saving),
+        isSaving: true,
+      },
+    ].filter(group => !group.isSaving || group.rows.length > 0 || this.hasSavingCategories());
   });
 
   constructor() {

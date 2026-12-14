@@ -14,8 +14,12 @@ export class MyMoneyImportResultModel {
     public readonly updated: number,
     public readonly deleted: number,
     public readonly unchanged: number,
-    // Categorías nuevas agregadas al mapeo por este archivo (quedan "a revisar")
+    // Categorías nuevas agregadas al mapeo por este archivo (las que no heredan mapeo quedan "a revisar")
     public readonly newCategories: number,
     public readonly classification: MyMoneyImportClassificationSummary | null,
+    // Movimientos recreados en MyMoney con otro id que conservaron su fila y su conciliación (#286)
+    public readonly rematched: number = 0,
+    // Rendimientos de ahorros que no se guardan (#286)
+    public readonly skippedYields: number = 0,
   ) {}
 }

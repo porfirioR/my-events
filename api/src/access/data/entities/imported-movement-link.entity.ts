@@ -4,5 +4,6 @@ export interface ImportedMovementLinkEntity {
   importedmovementid: number;
   savingsinstallmentid: number | null;
   loaninstallmentid: number | null;
+  savingsgoalid: number | null;
   datecreated: string;
 }
