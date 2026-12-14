@@ -12,6 +12,5 @@ export class MyMoneyPreviewModel {
     public readonly summary: MyMoneySummary | null,
     // Qué haría importarlo contra lo ya importado (#286)
     public readonly importPlan: MyMoneyImportPlanModel | null = null,
-    public readonly version: number | null = null,
   ) {}
 }

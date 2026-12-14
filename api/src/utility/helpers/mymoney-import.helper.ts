@@ -64,7 +64,7 @@ export interface MyMoneySavingTotals {
 
 export interface MyMoneyImportClassificationSummary {
   consumption: KindTotal;
-  // Incluye los aportes y retiros de ahorros (v2)
+  // Incluye los aportes y retiros de ahorros
   transfer: KindTotal;
   income: KindTotal;
   refund: KindTotal;
@@ -83,8 +83,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const emptyTotal = (): KindTotal => ({ count: 0, amount: 0 });
 
 export class MyMoneyImportHelper {
-  // Un aporte a un ahorro se guarda como gasto y un retiro como ingreso: es lo que eran en v1 (gasto
-  // "Saving", ingreso "Ahorros") y así la conciliación y el flujo de caja siguen igual.
+  // Un aporte a un ahorro se guarda como gasto y un retiro como ingreso: así la conciliación
+  // (un aporte paga una cuota) y el flujo de caja tratan igual a ahorros y préstamos.
   // Un rendimiento no se guarda: devuelve null.
   static toValues(movement: MyMoneyMovement): ImportedMovementValues | null {
     if (movement.type === 'saving' && movement.direction === 'yield') return null;

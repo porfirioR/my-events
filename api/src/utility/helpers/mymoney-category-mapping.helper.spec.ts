@@ -9,32 +9,35 @@ const category = (id: string, name: string, type: 'income' | 'expense' | 'saving
 
 describe('MyMoneyCategoryMappingHelper', () => {
   describe('defaultClassification', () => {
-    it('classifies expense transfers and leaves the rest as consumption', () => {
-      ['Saving', 'Ahorro Casa', 'Loans', 'Investments'].forEach(name =>
+    it('classifies loan payments as transfers and leaves the rest as consumption', () => {
+      ['Loans', 'Loan payments'].forEach(name =>
         expect(MyMoneyCategoryMappingHelper.defaultClassification(name, Expense).kind).toBe(Transfer));
+      // Los ahorros ya no vienen como gastos: un gasto "Saving" es consumo
+      expect(MyMoneyCategoryMappingHelper.defaultClassification('Saving', Expense).kind).toBe(Consumption);
+      expect(MyMoneyCategoryMappingHelper.defaultClassification('CDA', Saving).kind).toBe(Transfer);
       expect(MyMoneyCategoryMappingHelper.defaultClassification('Clothing', Expense))
         .toEqual({ kind: Consumption, isEssential: false, isExtraordinary: false });
     });
 
     it('marks the default essential expenses', () => {
-      ['Health', 'Car', 'Gas', 'House', 'Food', 'Super', 'Dentist', 'Tax', 'Pets', 'Telephone'].forEach(name =>
+      ['Health', 'Car', 'Gas', 'House', 'Food', 'Super', 'Dentist', 'Tax', 'Pets', 'Telephone', 'Supermarket', 'Fuel', 'Pharmacy', 'Rent'].forEach(name =>
         expect(MyMoneyCategoryMappingHelper.defaultClassification(name, Expense))
           .toEqual({ kind: Consumption, isEssential: true, isExtraordinary: false }));
     });
 
     it('classifies income categories', () => {
-      expect(MyMoneyCategoryMappingHelper.defaultClassification('Ahorros', Income).kind).toBe(Transfer);
       expect(MyMoneyCategoryMappingHelper.defaultClassification('Loans', Income).kind).toBe(Transfer);
       expect(MyMoneyCategoryMappingHelper.defaultClassification('Refunds', Income).kind).toBe(Refund);
-      expect(MyMoneyCategoryMappingHelper.defaultClassification('Awards', Income))
-        .toEqual({ kind: MyMoneyCategoryKind.Income, isEssential: false, isExtraordinary: true });
+      ['Awards', 'Bonus', 'Christmas bonus', 'Gifts received'].forEach(name =>
+        expect(MyMoneyCategoryMappingHelper.defaultClassification(name, Income))
+          .toEqual({ kind: MyMoneyCategoryKind.Income, isEssential: false, isExtraordinary: true }));
       // Extra work son trabajos extra reales: ingreso normal, igual que el salario
       expect(MyMoneyCategoryMappingHelper.defaultClassification('Extra work', Income))
         .toEqual({ kind: MyMoneyCategoryKind.Income, isEssential: false, isExtraordinary: false });
     });
 
     it('ignores case and surrounding spaces', () => {
-      expect(MyMoneyCategoryMappingHelper.defaultClassification('  saving ', Expense).kind).toBe(Transfer);
+      expect(MyMoneyCategoryMappingHelper.defaultClassification('  loan PAYMENTS ', Expense).kind).toBe(Transfer);
     });
   });
 

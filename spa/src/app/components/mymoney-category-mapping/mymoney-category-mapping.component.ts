@@ -44,7 +44,7 @@ interface MappingGroup {
   title: string;
   hint: string;
   rows: MappingRow[];
-  // Ahorros (export v2, #286): siempre transferencia, solo se elige el ahorro
+  // Ahorros (#286): siempre transferencia, solo se elige el ahorro
   isSaving: boolean;
 }
 
@@ -86,7 +86,7 @@ export class MyMoneyCategoryMappingComponent {
   protected isRuleSaving = this.importsStore.isDescriptionRuleSaving;
 
   protected onlyPending = signal(false);
-  // Sin categorías de ahorro (export v1) no se muestra la card de ahorros
+  // Antes de sincronizar las categorías no hay ninguna de ahorro: no se muestra la card vacía
   private hasSavingCategories = computed(() => this.mappings().some(mapping => mapping.movementType === MyMoneyMappingMovementType.Saving));
   protected pendingCount = computed(() => this.mappings().filter(mapping => mapping.needsReview).length);
 

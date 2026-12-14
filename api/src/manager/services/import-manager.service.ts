@@ -40,8 +40,8 @@ interface MyMoneyImportAnalysis {
 }
 
 // Importación de movimientos desde MyMoney (epic #213): lectura del archivo (#230), mapeo de
-// categorías y descripciones (#231), guardado idempotente de movimientos (#232) y export v2 con
-// ahorros (#286).
+// categorías y descripciones (#231), guardado idempotente de movimientos (#232) y ahorros con
+// cobros (#286).
 @Injectable()
 export class ImportManagerService {
   constructor(
@@ -76,7 +76,6 @@ export class ImportManagerService {
       result.warnings,
       MyMoneyExportHelper.summarize(result.data),
       analysis.model,
-      result.data.version,
     );
   };
 

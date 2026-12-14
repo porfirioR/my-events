@@ -2,7 +2,7 @@ import { MYMONEY_MAX_ISSUES, MyMoneyExportHelper } from './mymoney-export.helper
 
 const validExport = () => ({
   format: 'mymoney-export',
-  version: 1,
+  version: 2,
   exportedAt: '2026-11-07T19:44:00.000Z',
   timezone: 'America/Asuncion',
   currency: 'PYG',
@@ -24,9 +24,9 @@ const validExport = () => ({
   ],
 });
 
-// v2: lo mismo más un CDA con aportes, un retiro (que ya incluye el rendimiento) y rendimientos
+// Lo mismo más un CDA con aportes, un retiro (que ya incluye el rendimiento) y rendimientos
 const v2Export = () => {
-  const raw: any = { ...validExport(), version: 2 };
+  const raw: any = validExport();
   raw.categories.push({ id: 'cat-cda', name: 'CDA', type: 'saving', active: true, earnsInterest: true });
   raw.movements.push(
     { id: 's1', date: '2026-01-02', type: 'saving', categoryId: 'cat-cda', amount: 1000000, memorandum: 'CDA', direction: 'deposit' },
@@ -75,21 +75,16 @@ describe('MyMoneyExportHelper', () => {
       expect(result.errors).toEqual([{ code: 'invalidFormat', path: 'format', params: { value: '"otro"', expected: 'mymoney-export' } }]);
     });
 
-    it('rechaza otra versión', () => {
-      const result = MyMoneyExportHelper.parse({ ...validExport(), version: 3 });
-      expect(result.errors).toEqual([{ code: 'unsupportedVersion', path: 'version', params: { value: '3', expected: '1, 2' } }]);
+    it('rechaza otra versión: MyMoney ya solo emite la 2', () => {
+      [1, 3].forEach(version => {
+        const result = MyMoneyExportHelper.parse({ ...validExport(), version });
+        expect(result.errors).toEqual([{ code: 'unsupportedVersion', path: 'version', params: { value: String(version), expected: 2 } }]);
+      });
     });
 
-    it('v1 no acepta el tipo saving', () => {
-      const raw: any = validExport();
-      raw.categories.push({ id: 'cat-saving', name: 'Ahorro', type: 'saving', active: true });
-      expect(codes(raw)).toEqual(['invalidType@categories[3].type']);
-    });
-
-    it('v2 acepta ahorros con dirección (deposit por defecto) y earnsInterest', () => {
+    it('acepta ahorros con dirección (deposit por defecto) y earnsInterest', () => {
       const result = MyMoneyExportHelper.parse(v2Export());
       expect(result.valid).toBe(true);
-      expect(result.data!.version).toBe(2);
       expect(result.data!.categories.find(c => c.id === 'cat-cda')).toEqual({ id: 'cat-cda', name: 'CDA', type: 'saving', active: true, earnsInterest: true });
       expect(result.data!.categories.find(c => c.id === 'cat-food')!.earnsInterest).toBe(false);
       expect(result.data!.movements.map(m => [m.id, m.direction])).toEqual([
@@ -98,7 +93,7 @@ describe('MyMoneyExportHelper', () => {
       ]);
     });
 
-    it('v2 valida dirección y monto de los ahorros', () => {
+    it('valida dirección y monto de los ahorros (un rendimiento puede ser cero o negativo)', () => {
       const raw: any = v2Export();
       raw.relatedGroups = [];
       raw.movements = [
@@ -111,7 +106,6 @@ describe('MyMoneyExportHelper', () => {
       expect(codes(raw)).toEqual([
         'invalidDirection@movements[0].direction',
         'invalidAmount@movements[1].amount',
-        'invalidAmount@movements[2].amount',
         'unexpectedDirection@movements[3].direction',
       ]);
     });

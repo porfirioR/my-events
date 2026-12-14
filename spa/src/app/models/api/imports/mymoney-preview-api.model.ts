@@ -1,4 +1,4 @@
-// Respuesta de POST imports/mymoney/preview (#230): lectura del export de MyMoney sin guardar nada
+// Respuesta de POST imports/mymoney/preview (#230): lectura del export de MyMoney (versión 2) sin guardar nada
 
 import { MyMoneyImportPlanApiModel } from './mymoney-import-api.model';
 
@@ -17,7 +17,7 @@ export interface MyMoneyTotalsApiModel {
   expenseCount: number;
   income: number;
   expense: number;
-  // Ahorros (export v2, #286) por dirección
+  // Ahorros (#286) por dirección
   savingCount: number;
   savingDeposit: number;
   savingWithdrawal: number;
@@ -64,5 +64,4 @@ export interface MyMoneyPreviewApiModel {
   summary: MyMoneySummaryApiModel | null;
   // Qué haría importarlo contra lo ya importado (#286)
   importPlan: MyMoneyImportPlanApiModel | null;
-  version: number | null;
 }

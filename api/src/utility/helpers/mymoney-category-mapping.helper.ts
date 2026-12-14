@@ -50,13 +50,18 @@ export interface MyMoneySyncPlan {
   toRename: MyMoneyRename[];
 }
 
-// Gastos que en realidad mueven plata a un ahorro, una inversión o un préstamo
-const EXPENSE_TRANSFERS = ['saving', 'ahorro casa', 'loans', 'investments'];
-// Ingresos que vuelven de un ahorro o de un préstamo (cobrado o recibido)
-const INCOME_TRANSFERS = ['ahorros', 'loans'];
+// Los ahorros son un tipo aparte (siempre transferencia). Entre gastos e ingresos, lo que solo mueve plata
+// es pagar o cobrar un préstamo ("Loan payments" es la categoría de sistema; "Loans" la de antes)
+const EXPENSE_TRANSFERS = ['loans', 'loan payments'];
+const INCOME_TRANSFERS = ['loans'];
 const INCOME_REFUNDS = ['refunds'];
-const INCOME_EXTRAORDINARY = ['awards'];
-const ESSENTIAL_EXPENSES = ['health', 'car', 'gas', 'house', 'food', 'super', 'dentist', 'tax', 'pets', 'telephone'];
+// Ingresos que no llegan todos los meses
+const INCOME_EXTRAORDINARY = ['awards', 'bonus', 'christmas bonus', 'gifts received'];
+const ESSENTIAL_EXPENSES = [
+  'health', 'car', 'gas', 'house', 'food', 'super', 'dentist', 'tax', 'pets', 'telephone',
+  // Categorías de sistema
+  'supermarket', 'fuel', 'utilities', 'personal care', 'insurance', 'children', 'pharmacy', 'rent',
+];
 
 const EXPENSE_KINDS = [MyMoneyCategoryKind.Consumption, MyMoneyCategoryKind.Transfer];
 const INCOME_KINDS = [MyMoneyCategoryKind.Income, MyMoneyCategoryKind.Transfer, MyMoneyCategoryKind.Refund];
@@ -88,8 +93,8 @@ export class MyMoneyCategoryMappingHelper {
     return this.allowedKinds(movementType).includes(kind);
   }
 
-  // Default según el issue: gastos de ahorro/préstamo/inversión → Transfer, resto → Consumption;
-  // ingresos de ahorro/préstamo → Transfer, Refunds → Refund, Awards → Income extraordinario, resto → Income.
+  // Default: ahorros → Transfer; pagos de préstamos → Transfer, resto de los gastos → Consumption;
+  // cobros de préstamos → Transfer, Refunds → Refund, premios y bonos → Income extraordinario, resto → Income.
   static defaultClassification(name: string, movementType: MyMoneyMovementTypeEnum): MyMoneyClassification {
     const key = name.trim().toLowerCase();
     if (movementType === MyMoneyMovementTypeEnum.Saving) {
@@ -121,7 +126,7 @@ export class MyMoneyCategoryMappingHelper {
   }
 
   // Categorías en las que estaban guardados los movimientos que ahora vienen en otra categoría:
-  // MyMoney v2 movió p. ej. los de "Gas" a la categoría de sistema "Fuel" con los mismos ids.
+  // MyMoney movió p. ej. los de "Gas" a la categoría de sistema "Fuel" con los mismos ids.
   // Clave: id de la categoría nueva; valor: cuántos movimientos vienen de cada categoría anterior.
   static previousCategories(
     movements: Pick<MyMoneyMovement, 'id' | 'categoryId'>[],

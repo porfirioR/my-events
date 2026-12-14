@@ -13,8 +13,8 @@ export class MyMoneyCategoryMappingModel {
     public readonly savingsGoalId: number | null,
     public readonly loanId: number | null,
     public readonly needsReview: boolean,
-    // Movimientos importados en esta categoría: 0 = sin uso (p. ej. las de v1 que MyMoney reemplazó
-    // por categorías de sistema)
+    // Movimientos importados en esta categoría: 0 = sin uso (p. ej. las que MyMoney reemplazó por
+    // categorías de sistema)
     public readonly movementCount: number = 0,
   ) {}
 }

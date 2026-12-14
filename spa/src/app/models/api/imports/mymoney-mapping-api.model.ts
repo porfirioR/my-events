@@ -5,7 +5,7 @@ import { MyMoneyIssueApiModel } from './mymoney-preview-api.model';
 export enum MyMoneyMappingMovementType {
   Expense = 1,
   Income = 2,
-  // Categorías de ahorro del export v2 (#286): siempre transferencia, solo se elige el ahorro
+  // Categorías de ahorro (#286): siempre transferencia, solo se elige el ahorro
   Saving = 3,
 }
 

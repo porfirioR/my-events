@@ -1,8 +1,8 @@
 // Lectura del export de MyMoney (#230, epic #213). Contrato definido en MyMoney (src/app/models/my-events-export.model.ts):
 // si MyMoney cambia el formato de forma incompatible sube la versión, y acá hay que soportarla explícitamente.
+// Solo la versión 2 (#286): tipo saving con direction (aporte, retiro o rendimiento) y earnsInterest en sus
+// categorías. MyMoney ya no emite la versión 1.
 export const MYMONEY_EXPORT_FORMAT = 'mymoney-export';
-// v2 (#286) agrega el tipo saving con direction (aporte, retiro o rendimiento) y earnsInterest en sus categorías
-export const MYMONEY_EXPORT_VERSIONS = [1, 2];
 export const MYMONEY_EXPORT_VERSION = 2;
 export const MYMONEY_EXPORT_CURRENCY = 'PYG';
 // Más errores que estos no ayudan: con un archivo mal armado se cortaría la lista
@@ -29,7 +29,7 @@ export interface MyMoneyMovement {
   date: string;
   type: MyMoneyMovementType;
   categoryId: string;
-  // Positivo; el tipo (y en ahorros la dirección) dice si entra o sale. Solo un rendimiento puede ser negativo.
+  // Positivo; el tipo (y en ahorros la dirección) dice si entra o sale. Solo un rendimiento puede ser negativo (o cero).
   amount: number;
   memorandum: string;
   // Solo en movimientos de ahorro (deposit si no viene); null en el resto
@@ -45,7 +45,6 @@ export interface MyMoneyRelatedGroup {
 }
 
 export interface MyMoneyExport {
-  version: number;
   exportedAt: string;
   timezone: string;
   currency: string;
@@ -74,13 +73,13 @@ export interface MyMoneyTotals {
   expenseCount: number;
   income: number;
   expense: number;
-  // Movimientos de ahorro (v2) por dirección
+  // Movimientos de ahorro por dirección
   savingCount: number;
   savingDeposit: number;
   savingWithdrawal: number;
   savingYield: number;
-  // income - expense - aportes + retiros: lo mismo que daba v1, donde el aporte era un gasto y el retiro
-  // un ingreso. El rendimiento no suma: queda en el ahorro y llega con el retiro.
+  // income - expense - aportes + retiros: lo que quedó disponible, como el mes de MyMoney. El rendimiento
+  // no suma: queda en el ahorro y llega con el retiro.
   net: number;
 }
 
@@ -117,8 +116,7 @@ export interface MyMoneySummary {
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const V1_MOVEMENT_TYPES: MyMoneyMovementType[] = ['income', 'expense'];
-const V2_MOVEMENT_TYPES: MyMoneyMovementType[] = ['income', 'expense', 'saving'];
+const MOVEMENT_TYPES: MyMoneyMovementType[] = ['income', 'expense', 'saving'];
 const SAVING_DIRECTIONS: MyMoneySavingDirection[] = ['deposit', 'withdrawal', 'yield'];
 
 type Json = Record<string, unknown>;
@@ -175,11 +173,9 @@ export class MyMoneyExportHelper {
     if (raw.format !== MYMONEY_EXPORT_FORMAT) {
       return MyMoneyExportHelper.invalid([{ code: 'invalidFormat', path: 'format', params: { value: describe(raw.format), expected: MYMONEY_EXPORT_FORMAT } }], []);
     }
-    if (typeof raw.version !== 'number' || !MYMONEY_EXPORT_VERSIONS.includes(raw.version)) {
-      return MyMoneyExportHelper.invalid([{ code: 'unsupportedVersion', path: 'version', params: { value: describe(raw.version), expected: MYMONEY_EXPORT_VERSIONS.join(', ') } }], []);
+    if (raw.version !== MYMONEY_EXPORT_VERSION) {
+      return MyMoneyExportHelper.invalid([{ code: 'unsupportedVersion', path: 'version', params: { value: describe(raw.version), expected: MYMONEY_EXPORT_VERSION } }], []);
     }
-    const version = raw.version;
-    const types = version === 1 ? V1_MOVEMENT_TYPES : V2_MOVEMENT_TYPES;
 
     const errors = new IssueCollector();
     const warnings = new IssueCollector();
@@ -197,9 +193,9 @@ export class MyMoneyExportHelper {
       errors.add('invalidRange', 'from', { from: raw.from as string, to: raw.to as string });
     }
 
-    const categories = MyMoneyExportHelper.parseCategories(raw.categories, errors, types);
+    const categories = MyMoneyExportHelper.parseCategories(raw.categories, errors);
     const categoryById = new Map(categories.map(c => [c.id, c]));
-    const movements = MyMoneyExportHelper.parseMovements(raw.movements, errors, warnings, categoryById, rangeValid ? { from: raw.from as string, to: raw.to as string } : null, types);
+    const movements = MyMoneyExportHelper.parseMovements(raw.movements, errors, warnings, categoryById, rangeValid ? { from: raw.from as string, to: raw.to as string } : null);
     const relatedGroups = MyMoneyExportHelper.parseRelatedGroups(raw.relatedGroups, errors, new Set(movements.map(m => m.id)));
 
     if (errors.count > 0) {
@@ -209,7 +205,6 @@ export class MyMoneyExportHelper {
     return {
       valid: true,
       data: {
-        version,
         exportedAt: raw.exportedAt as string,
         timezone: raw.timezone as string,
         currency: raw.currency as string,
@@ -292,7 +287,7 @@ export class MyMoneyExportHelper {
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
   }
 
-  private static parseCategories(value: unknown, errors: IssueCollector, types: MyMoneyMovementType[]): MyMoneyCategory[] {
+  private static parseCategories(value: unknown, errors: IssueCollector): MyMoneyCategory[] {
     if (!Array.isArray(value)) {
       errors.add('required', 'categories');
       return [];
@@ -306,7 +301,7 @@ export class MyMoneyExportHelper {
       if (!isNonEmptyString(item.id)) { errors.add('required', `${path}.id`); ok = false; }
       else if (seen.has(item.id)) { errors.add('duplicateId', `${path}.id`, { value: item.id }); ok = false; }
       if (!isNonEmptyString(item.name)) { errors.add('required', `${path}.name`); ok = false; }
-      if (!types.includes(item.type as MyMoneyMovementType)) { errors.add('invalidType', `${path}.type`, { value: describe(item.type) }); ok = false; }
+      if (!MOVEMENT_TYPES.includes(item.type as MyMoneyMovementType)) { errors.add('invalidType', `${path}.type`, { value: describe(item.type) }); ok = false; }
       if (item.active !== undefined && typeof item.active !== 'boolean') { errors.add('invalidBoolean', `${path}.active`, { value: describe(item.active) }); ok = false; }
       if (item.earnsInterest !== undefined && typeof item.earnsInterest !== 'boolean') { errors.add('invalidBoolean', `${path}.earnsInterest`, { value: describe(item.earnsInterest) }); ok = false; }
       if (isNonEmptyString(item.id)) seen.add(item.id);
@@ -329,7 +324,6 @@ export class MyMoneyExportHelper {
     warnings: IssueCollector,
     categoryById: Map<string, MyMoneyCategory>,
     range: { from: string; to: string } | null,
-    types: MyMoneyMovementType[],
   ): MyMoneyMovement[] {
     if (!Array.isArray(value)) {
       errors.add('required', 'movements');
@@ -351,7 +345,7 @@ export class MyMoneyExportHelper {
         ok = false;
       }
 
-      const typeValid = types.includes(item.type as MyMoneyMovementType);
+      const typeValid = MOVEMENT_TYPES.includes(item.type as MyMoneyMovementType);
       if (!typeValid) { errors.add('invalidType', `${path}.type`, { value: describe(item.type) }); ok = false; }
 
       // Solo los ahorros tienen dirección; si no viene es un aporte
@@ -367,9 +361,10 @@ export class MyMoneyExportHelper {
         ok = false;
       }
 
-      // Guaraníes: enteros mayores a cero. Un rendimiento puede ser negativo (pérdida), pero no cero.
-      const negativeAllowed = direction === 'yield';
-      if (typeof item.amount !== 'number' || !Number.isInteger(item.amount) || item.amount === 0 || (item.amount < 0 && !negativeAllowed)) {
+      // Guaraníes: enteros mayores a cero. MyMoney exporta el rendimiento con su signo: puede ser negativo
+      // (pérdida) o cero, y no se guarda, así que no tiene que invalidar el archivo.
+      const isYield = direction === 'yield';
+      if (typeof item.amount !== 'number' || !Number.isInteger(item.amount) || (item.amount <= 0 && !isYield)) {
         errors.add('invalidAmount', `${path}.amount`, { value: describe(item.amount) });
         ok = false;
       }

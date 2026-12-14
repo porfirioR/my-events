@@ -11,7 +11,7 @@
       <span>{{ 'myMoneyMapping.loadError' | translate }}</span>
     </div>
   } @else {
-    <!-- Categorías: una card para gastos, otra para ingresos y otra para ahorros (export v2) -->
+    <!-- Categorías: una card para gastos, otra para ingresos y otra para ahorros -->
     @if (mappings().length === 0) {
       <div class="alert alert-info alert-soft text-sm">
         <i class="fas fa-circle-info" aria-hidden="true"></i>
@@ -47,7 +47,7 @@
                   @if (row.mapping.needsReview) {
                     <span class="badge badge-warning badge-sm ml-1">{{ 'myMoneyMapping.needsReview' | translate }}</span>
                   }
-                  <!-- Sin movimientos importados: p. ej. las categorías de v1 que MyMoney reemplazó por las de sistema -->
+                  <!-- Sin movimientos importados: p. ej. las que MyMoney reemplazó por las de sistema -->
                   @if (row.mapping.movementCount === 0) {
                     <span class="badge badge-ghost badge-sm ml-1" [title]="'myMoneyMapping.unusedHint' | translate">{{ 'myMoneyMapping.unused' | translate }}</span>
                   }
