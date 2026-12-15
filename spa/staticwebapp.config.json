@@ -3,15 +3,10 @@
     "rewrite": "/index.html",
     "exclude": [
       "/assets/*",
-      "/*.{css,js,json,ico,png,jpg,jpeg,gif,svg,woff,woff2,ttf,eot,txt,xml,webmanifest}",
-      "/.well-known/*"
+      "/*.{css,js,json,ico,png,jpg,jpeg,gif,svg,woff,woff2,ttf,eot,txt,xml,webmanifest}"
     ]
   },
   "routes": [
-    {
-      "route": "/.well-known/oauth-protected-resource",
-      "rewrite": "/api/.well-known/oauth-protected-resource"
-    },
     {
       "route": "/*",
       "allowedRoles": [

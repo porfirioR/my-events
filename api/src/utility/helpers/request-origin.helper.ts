@@ -9,6 +9,3 @@ export const requestOrigin = (headers: Record<string, string | string[] | undefi
   return `${proto}://${host}`;
 };
 
-// Metadata del recurso protegido (RFC 9728): Claude la busca cuando el MCP responde 401
-export const MCP_PROTECTED_RESOURCE_PATH = '/.well-known/oauth-protected-resource';
-export const MCP_ENDPOINT_PATH = '/api/mcp';

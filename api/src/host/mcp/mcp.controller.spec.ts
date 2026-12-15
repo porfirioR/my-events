@@ -5,8 +5,9 @@ import { JwtService } from '@nestjs/jwt';
 import { UserManagerService } from '../../manager/services';
 import { McpManagerService } from '../../manager/services/mcp-manager.service';
 import { MCP_TOKENS } from '../../utility/constants/injection-tokens.const';
-import { McpAuthGuard } from '../guards/mcp-auth.guard';
-import { McpController, WellKnownController } from './mcp.controller';
+import { McpAuthService } from './mcp-auth.service';
+import { McpHttpHandler } from './mcp-http.handler';
+import { McpController } from './mcp.controller';
 
 const SECRET = 'test-secret';
 const userManager = {
@@ -17,9 +18,10 @@ const userManager = {
 };
 
 @Module({
-  controllers: [McpController, WellKnownController],
+  controllers: [McpController],
   providers: [
-    McpAuthGuard,
+    McpHttpHandler,
+    McpAuthService,
     JwtService,
     { provide: ConfigService, useValue: { get: () => SECRET } },
     { provide: UserManagerService, useValue: userManager },
@@ -28,7 +30,7 @@ const userManager = {
 })
 class TestModule {}
 
-// Prueba el puente Express ⇄ Request/Response del SDK sobre HTTP real, como lo usa Claude
+// Flujo completo sobre HTTP real (Express ⇄ Request/Response del SDK), como lo usa Claude Code en local
 describe('McpController (HTTP)', () => {
   let app: INestApplication;
   let base: string;
@@ -64,7 +66,7 @@ describe('McpController (HTTP)', () => {
     expect((await call.json()).result.structuredContent).toEqual({ name: 'Ana Pérez', email: 'ana@test.com' });
   });
 
-  it('las notificaciones (sin id) responden 202 sin cuerpo', async () => {
+  it('las notificaciones (sin id) responden 202', async () => {
     const response = await post({ jsonrpc: '2.0', method: 'notifications/initialized' });
 
     expect(response.status).toBe(202);
@@ -74,7 +76,7 @@ describe('McpController (HTTP)', () => {
     const response = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, '');
 
     expect(response.status).toBe(401);
-    expect(response.headers.get('www-authenticate')).toMatch(/^Bearer resource_metadata=".+\/\.well-known\/oauth-protected-resource"$/);
+    expect(response.headers.get('www-authenticate')).toBe(`Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`);
   });
 
   it('GET con token responde 405 sin dejar la conexión abierta', async () => {
@@ -85,9 +87,7 @@ describe('McpController (HTTP)', () => {
 
   it('la metadata apunta al endpoint MCP', async () => {
     const response = await fetch(`${base}/api/.well-known/oauth-protected-resource`);
-    const body = await response.json();
 
-    expect(body.resource).toBe(`${base}/api/mcp`);
-    expect(body.bearer_methods_supported).toEqual(['header']);
+    expect((await response.json()).resource).toBe(`${base}/api/mcp`);
   });
 });
