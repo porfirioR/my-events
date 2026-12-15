@@ -69,3 +69,8 @@ export const ACCOUNT_TOKENS = {
 export const JOBS_TOKENS = {
   MONTHLY_SUMMARY_MANAGER_SERVICE: Symbol('IMonthlySummaryManagerService'),
 };
+
+// Conector de Claude (servidor MCP, #214)
+export const MCP_TOKENS = {
+  MANAGER_SERVICE: Symbol('IMcpManagerService'),
+} as const;
