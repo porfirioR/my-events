@@ -1,0 +1,65 @@
+name: MCP Function App
+
+# Conector de Claude (#214): despliega el servidor MCP en su propia Function App (plan Flex Consumption).
+# No va en Static Web Apps porque SWA reemplaza el header Authorization (spike #290).
+#
+# Configuración del repo (Settings → Secrets and variables → Actions):
+#   Variable MCP_FUNCTION_APP_NAME              nombre de la Function App
+#   Secret   AZURE_MCP_FUNCTION_PUBLISH_PROFILE perfil de publicación (Function App → Overview → Get publish profile)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'api/**'
+      - '.github/workflows/mcp-function.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mcp-function
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Build API
+        working-directory: api
+        run: |
+          npm ci
+          npm run build
+
+      # Paquete aparte: el compilado del API + la función v4. El API sigue con @azure/functions 3 para
+      # Static Web Apps (modelo v3); acá se reemplaza por la 4, porque los dos modelos no conviven en una app.
+      - name: Assemble package
+        run: |
+          mkdir mcp-package
+          cp -r api/dist mcp-package/dist
+          cp api/mcp-function/index.js api/mcp-function/host.json api/package-lock.json mcp-package/
+          node -e "
+            const pkg = require('./api/package.json');
+            pkg.main = 'index.js';
+            delete pkg.scripts;
+            require('fs').writeFileSync('mcp-package/package.json', JSON.stringify(pkg, null, 2));
+          "
+          cd mcp-package
+          npm ci --omit=dev
+          npm install --omit=dev --no-save @azure/functions@4
+          node -e "require('@azure/functions'); require('./dist/src/main.mcp-function')"
+
+      - name: Deploy
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.MCP_FUNCTION_APP_NAME }}
+          package: mcp-package
+          publish-profile: ${{ secrets.AZURE_MCP_FUNCTION_PUBLISH_PROFILE }}
+          sku: flexconsumption
