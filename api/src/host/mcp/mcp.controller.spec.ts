@@ -3,8 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { UserManagerService } from '../../manager/services';
-import { McpManagerService } from '../../manager/services/mcp-manager.service';
-import { MCP_TOKENS } from '../../utility/constants/injection-tokens.const';
+import { McpManagerService } from '../../manager/services/mcp-manager.service';import { MCP_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { McpAuthService } from './mcp-auth.service';
 import { McpHttpHandler } from './mcp-http.handler';
 import { McpController } from './mcp.controller';
@@ -25,7 +24,11 @@ const userManager = {
     JwtService,
     { provide: ConfigService, useValue: { get: () => SECRET } },
     { provide: UserManagerService, useValue: userManager },
-    { provide: MCP_TOKENS.MANAGER_SERVICE, useFactory: () => new McpManagerService(userManager as unknown as UserManagerService) },
+    {
+      provide: MCP_TOKENS.MANAGER_SERVICE,
+      // Las tools del dashboard se prueban en mcp-manager.service.spec; acá alcanza con whoami
+      useFactory: () => new McpManagerService(userManager as unknown as UserManagerService, {} as never, {} as never),
+    },
   ],
 })
 class TestModule {}
