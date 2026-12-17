@@ -1537,7 +1537,7 @@
   "myMoney": {
     "menu": "My Money",
     "title": "My Money",
-    "subtitle": "Traé tus ingresos y gastos de My Money sin contar dos veces la plata que solo cambia de lugar (ahorros, préstamos).",
+    "subtitle": "Traé tus ingresos, gastos y ahorros de My Money sin contar dos veces la plata que solo cambia de lugar (aportes y retiros de ahorros, cuotas de préstamos).",
     "stepsLabel": "Pasos de cada mes",
     "stepExport": "Exportá en My Money",
     "stepUpload": "Subí el archivo",
@@ -1679,7 +1679,9 @@
       "Gifts received": "Regalos",
       "Pension": "Jubilación",
       "Family support": "Ayuda familiar",
-      "Bonus": "Bonos"
+      "Bonus": "Bonos",
+      "Paperwork and fees": "Trámites",
+      "Raffles": "Rifas"
     },
     "fileLabel": "Archivo de My Money",
     "dragDropFile": "Arrastrá el archivo .json aquí o",

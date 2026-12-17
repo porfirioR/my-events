@@ -1537,7 +1537,7 @@
   "myMoney": {
     "menu": "My Money",
     "title": "My Money",
-    "subtitle": "Bring your My Money income and expenses without counting twice the money that only moves around (savings, loans).",
+    "subtitle": "Bring your My Money income, expenses and savings without counting twice the money that only moves around (savings deposits and withdrawals, loan payments).",
     "stepsLabel": "Monthly steps",
     "stepExport": "Export in My Money",
     "stepUpload": "Upload the file",
@@ -1679,7 +1679,9 @@
       "Gifts received": "Gifts",
       "Pension": "Pension",
       "Family support": "Family support",
-      "Bonus": "Bonus"
+      "Bonus": "Bonus",
+      "Paperwork and fees": "Paperwork and fees",
+      "Raffles": "Raffles"
     },
     "fileLabel": "My Money file",
     "dragDropFile": "Drag the .json file here or",
