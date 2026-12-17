@@ -104,11 +104,12 @@
                   }
                 </div>
 
-                <div class="md:col-span-2 flex md:justify-end">
+                <!-- Junto al detalle (no al borde de la fila) y en verde: confirma la clasificación sugerida -->
+                <div class="md:col-span-2 flex">
                   @if (isSaving(row.mapping.id)) {
                     <span class="loading loading-spinner loading-sm" [attr.aria-label]="'common.loading' | translate"></span>
                   } @else if (row.mapping.needsReview) {
-                    <button type="button" class="btn btn-ghost btn-xs" (click)="markReviewed(row)">
+                    <button type="button" class="btn btn-success btn-sm text-white" (click)="markReviewed(row)">
                       <i class="fas fa-check" aria-hidden="true"></i>
                       {{ 'myMoneyMapping.markReviewed' | translate }}
                     </button>
