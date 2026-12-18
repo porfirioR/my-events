@@ -159,7 +159,7 @@
             {{ (editingRuleId() === null ? 'common.add' : 'common.save') | translate }}
           </button>
           @if (editingRuleId() !== null) {
-            <button type="button" class="btn btn-ghost h-10 min-h-10" (click)="resetRuleForm()">{{ 'common.cancel' | translate }}</button>
+            <button type="button" class="btn btn-outline btn-primary h-10 min-h-10" (click)="resetRuleForm()">{{ 'common.cancel' | translate }}</button>
           }
         </div>
       </form>

@@ -276,12 +276,11 @@
                               <label tabindex="0" class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10 cursor-pointer">
                                 <i class="fas fa-ellipsis-v text-base-content/50" aria-hidden="true"></i>
                               </label>
-                              <ul tabindex="0" class="dropdown-content z-[100] menu p-2 shadow-xl bg-base-100 dark:bg-neutral rounded-2xl w-56 border border-base-300 dark:border-neutral-focus">
+                              <ul tabindex="0" class="dropdown-content z-[100] menu p-2 shadow-lg bg-base-100 dark:bg-base-200 rounded-lg w-52 border border-base-300">
                                 <!-- View Details -->
                                 <li>
-                                  <button type="button" [routerLink]="['/transactions', transaction.id]"
-                                    class="flex items-center gap-3 px-4 py-3 text-sm rounded-xl hover:bg-info/10 hover:text-info transition-colors">
-                                    <i class="fas fa-eye w-4 text-info" aria-hidden="true"></i>
+                                  <button type="button" [routerLink]="['/transactions', transaction.id]">
+                                    <i class="fas fa-eye text-info" aria-hidden="true"></i>
                                     <span>
                                       {{ 'transactions.viewDetails' | translate }}
                                     </span>
@@ -291,27 +290,24 @@
                                   @if (!transaction.isSettled) {
                                     @if (transaction.netAmount != 0) {
                                       <li>
-                                        <button type="button" (click)="addReimbursement(transaction)"
-                                          class="flex items-center gap-3 px-4 py-3 text-sm rounded-xl hover:bg-warning/10 hover:text-warning transition-colors">
-                                          <i class="fas fa-undo w-4 text-warning" aria-hidden="true"></i>
+                                        <button type="button" (click)="addReimbursement(transaction)">
+                                          <i class="fas fa-undo text-warning" aria-hidden="true"></i>
                                           <span>{{ 'transactions.addReimbursement' | translate }}</span>
                                         </button>
                                       </li>
                                     }
                                     <!-- Mark as Settled -->
                                     <li>
-                                      <button type="button" (click)="settleTransaction(transaction)"
-                                        class="flex items-center gap-3 px-4 py-3 text-sm rounded-xl hover:bg-success/10 hover:text-success transition-colors">
-                                        <i class="fas fa-check-double w-4 text-success" aria-hidden="true"></i>
+                                      <button type="button" (click)="settleTransaction(transaction)">
+                                        <i class="fas fa-check-double text-success" aria-hidden="true"></i>
                                         <span>{{ 'transactions.markAsSettled' | translate }}</span>
                                       </button>
                                     </li>
                                   }
                                   <!-- Delete -->
                                   <li>
-                                    <button type="button" (click)="deleteTransaction(transaction)"
-                                      class="flex items-center gap-3 px-4 py-3 text-sm rounded-xl hover:bg-error/10 hover:text-error transition-colors">
-                                      <i class="fas fa-trash w-4 text-error" aria-hidden="true"></i>
+                                    <button type="button" (click)="deleteTransaction(transaction)">
+                                      <i class="fas fa-trash text-error" aria-hidden="true"></i>
                                       <span>
                                         {{ 'common.delete' | translate }}
                                       </span>

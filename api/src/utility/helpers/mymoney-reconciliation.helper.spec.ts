@@ -133,6 +133,44 @@ describe('MyMoneyReconciliationHelper', () => {
       expect(report.rows[0].status).toBe('matched');
     });
 
+    it('takes installments paid together in my-events even when their numbers skip, over pending consecutive ones', () => {
+      // Ña 10 diciembre: se pagaron las cuotas 17, 18, 28 y 39; las 24 a 27 pendientes suman lo mismo
+      const report = reconcile(
+        [movement(1, '2026-09-09', 330000, 'Ña 10 septiembre', na10)],
+        [na10],
+        [
+          installment(17, na10, 17, null, 108000, 2, '2026-09-09'),
+          installment(18, na10, 18, null, 105000, 2, '2026-09-09'),
+          installment(24, na10, 24, null, 87000),
+          installment(25, na10, 25, null, 84000),
+          installment(26, na10, 26, null, 81000),
+          installment(27, na10, 27, null, 78000),
+          installment(28, na10, 28, null, 75000, 2, '2026-09-09'),
+          installment(39, na10, 39, null, 42000, 2, '2026-09-09'),
+          installment(40, na10, 40, null, 39000, 2, '2026-08-04'),
+        ],
+      );
+      expect(report.rows[0].installments.map(i => i.id)).toEqual([17, 18, 28, 39]);
+      expect(report.rows[0].status).toBe('matched');
+      expect(report.rows[0].amountDiffers).toBe(false);
+      expect(report.paidOnlyInMyEvents).toEqual([]);
+    });
+
+    it('ignores installments paid together when they do not add up to the movement', () => {
+      const report = reconcile(
+        [movement(1, '2026-09-02', 255000, 'Ña 10 septiembre', na10)],
+        [na10],
+        [
+          installment(5, na10, 5, null, 144000, 2, '2026-09-02'),
+          installment(9, na10, 9, null, 132000, 2, '2026-09-02'),
+          installment(10, na10, 10, null, 129000),
+          installment(11, na10, 11, null, 126000),
+        ],
+      );
+      expect(report.rows[0].installments.map(i => i.id)).toEqual([10, 11]);
+      expect(report.rows[0].status).toBe('paidOnlyInMyMoney');
+    });
+
     it('uses the due date to decide the month of an installment paid only in my-events', () => {
       const report = reconcile([], [aho3], [installment(11, aho3, 4, '2026-08-09', 350000, 2, '2026-09-20')]);
       expect(report.paidOnlyInMyEvents).toEqual([]);
