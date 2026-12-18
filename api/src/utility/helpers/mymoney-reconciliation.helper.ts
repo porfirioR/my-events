@@ -239,11 +239,13 @@ export class MyMoneyReconciliationHelper {
 
       // a. Una cuota del mismo monto cerca de la fecha
       const exact = byDistance(free.filter(i => i.amount === movement.amount))[0];
-      // b. Varias cuotas seguidas que suman el monto (un aporte mensual que paga varias cuotas): primero
-      //    las ya pagadas cerca de la fecha; si no alcanza, también pendientes sin vencimiento
+      // b. Varias cuotas que suman el monto (un aporte mensual que paga varias cuotas): primero las pagadas
+      //    juntas en my-events, aunque los números salteen (Ña 10 diciembre = cuotas 17, 18, 28 y 39);
+      //    después las ya pagadas seguidas cerca de la fecha; si no alcanza, también pendientes sin vencimiento
       const group = exact
         ? null
-        : this.findGroup(free, movement.amount, i => i.statusId === PAID && near(i) !== null)
+        : this.findPaidBatch(free, movement)
+          ?? this.findGroup(free, movement.amount, i => i.statusId === PAID && near(i) !== null)
           ?? this.findGroup(free, movement.amount, i => near(i) !== null || (i.statusId !== PAID && !i.dueDate));
       // c. La cuota más cercana aunque el monto no coincida
       const closest = exact || group ? null : byDistance(free)[0];
@@ -318,6 +320,21 @@ export class MyMoneyReconciliationHelper {
     // Sin cobro en my-events: si el retiro cubre lo ahorrado (el retiro trae además el rendimiento)
     // es el cobro; si no, un retiro parcial
     return goal.currentAmount > 0 && withdrawal.amount >= goal.currentAmount ? 'notPaidOut' : 'partial';
+  }
+
+  // Cuotas pagadas en my-events el mismo día que, juntas, suman exactamente el monto: de los días de pago
+  // cerca del movimiento, el más cercano que cumpla. Los números pueden saltear (ahorros donde se elige
+  // qué cuotas pagar cada mes).
+  private static findPaidBatch(free: ReconciliationInstallment[], movement: ReconciliationMovement): ReconciliationInstallment[] | null {
+    const byPaidDate = new Map<string, ReconciliationInstallment[]>();
+    free
+      .filter(i => i.statusId === PAID && !!i.paidDate && this.daysApart(i.paidDate, movement.date) <= MAX_DAYS_APART)
+      .forEach(i => byPaidDate.set(i.paidDate!, [...(byPaidDate.get(i.paidDate!) ?? []), i]));
+    const batch = [...byPaidDate.entries()]
+      .sort(([a], [b]) => this.daysApart(a, movement.date) - this.daysApart(b, movement.date) || a.localeCompare(b))
+      .map(([, list]) => list)
+      .find(list => list.length > 1 && list.reduce((sum, i) => sum + i.amount, 0) === movement.amount);
+    return batch ?? null;
   }
 
   // Primer tramo de cuotas con números seguidos que cumplen la condición y suman exactamente el monto

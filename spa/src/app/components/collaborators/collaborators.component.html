@@ -148,12 +148,11 @@
                     <label tabindex="0" class="btn btn-ghost btn-sm btn-circle hover:bg-base-content/10 cursor-pointer">
                       <i class="fas fa-ellipsis-v text-base-content/70" aria-hidden="true"></i>
                     </label>
-                    <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow-lg bg-base-100 dark:bg-base-200 rounded-lg w-52 border border-base-300 dark:border-base-100">
+                    <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow-lg bg-base-100 dark:bg-base-200 rounded-lg w-52 border border-base-300">
                       <!-- Edit -->
                       <li>
-                        <button type="button" (click)="editCollaborator(collaborator)"
-                          class="flex items-center px-3 py-2 text-sm rounded-md hover:bg-primary/10 hover:text-primary">
-                          <i class="fas fa-edit mr-3 text-primary" aria-hidden="true"></i>
+                        <button type="button" (click)="editCollaborator(collaborator)">
+                          <i class="fas fa-edit text-primary" aria-hidden="true"></i>
                           <span>{{ 'collaborators.edit' | translate }}</span>
                         </button>
                       </li>
@@ -161,9 +160,8 @@
                       <!-- Send Match Request (solo UNLINKED) -->
                       @if (collaborator.type === 'UNLINKED') {
                         <li>
-                          <button type="button" (click)="sendMatchRequest(collaborator)"
-                            class="flex items-center px-3 py-2 text-sm rounded-md hover:bg-info/10 hover:text-info">
-                            <i class="fas fa-paper-plane mr-3 text-info" aria-hidden="true"></i>
+                          <button type="button" (click)="sendMatchRequest(collaborator)">
+                            <i class="fas fa-paper-plane text-info" aria-hidden="true"></i>
                             <span>{{ 'collaborators.sendMatchRequest' | translate }}</span>
                           </button>
                         </li>
@@ -171,12 +169,7 @@
 
                       <!-- Toggle Status -->
                       <li>
-                        <button type="button" (click)="toggleCollaboratorStatus(collaborator)"
-                          class="flex items-center px-3 py-2 text-sm rounded-md"
-                          [ngClass]="{
-                            'hover:bg-warning/10 hover:text-warning': collaborator.isActive,
-                            'hover:bg-success/10 hover:text-success': !collaborator.isActive
-                          }">
+                        <button type="button" (click)="toggleCollaboratorStatus(collaborator)">
                           <i class="fas mr-3"
                             [ngClass]="{
                               'fa-pause text-warning': collaborator.isActive,
@@ -193,18 +186,16 @@
                       <!-- Resend Invitation (solo LINKED) -->
                       @if (collaborator.type === 'LINKED') {
                         <li>
-                          <button type="button" (click)="resendInvitation(collaborator)"
-                            class="flex items-center px-3 py-2 text-sm rounded-md hover:bg-info/10 hover:text-info">
-                            <i class="fas fa-paper-plane mr-3 text-info" aria-hidden="true"></i>
+                          <button type="button" (click)="resendInvitation(collaborator)">
+                            <i class="fas fa-paper-plane text-info" aria-hidden="true"></i>
                             <span>{{ 'collaborators.resendInvitation' | translate }}</span>
                           </button>
                         </li>
                       }
                       <li><hr class="my-1 border-base-300"></li>
                       <li>
-                        <button type="button" (click)="deleteCollaborator(collaborator)"
-                          class="flex items-center px-3 py-2 text-sm rounded-md hover:bg-error/10 hover:text-error">
-                          <i class="fas fa-trash mr-3 text-error" aria-hidden="true"></i>
+                        <button type="button" (click)="deleteCollaborator(collaborator)">
+                          <i class="fas fa-trash text-error" aria-hidden="true"></i>
                           <span>{{ 'collaborators.delete' | translate }}</span>
                         </button>
                       </li>

@@ -102,7 +102,7 @@
 
       <!-- Botones -->
       <div class="flex justify-end gap-3 pt-2">
-        <button type="button" class="btn btn-ghost" (click)="exit()" [disabled]="saving()">
+        <button type="button" class="btn btn-outline btn-primary" (click)="exit()" [disabled]="saving()">
           {{ 'common.cancel' | translate }}
         </button>
         <button type="submit" class="btn btn-primary" [disabled]="saving() || formGroup.invalid">

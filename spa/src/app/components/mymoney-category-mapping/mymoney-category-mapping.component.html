@@ -104,12 +104,13 @@
                   }
                 </div>
 
-                <!-- Junto al detalle (no al borde de la fila) y en verde: confirma la clasificación sugerida -->
+                <!-- Junto al detalle (no al borde de la fila); outline primary como las demás acciones por fila,
+                     para no competir con el botón principal de la página -->
                 <div class="md:col-span-2 flex">
                   @if (isSaving(row.mapping.id)) {
                     <span class="loading loading-spinner loading-sm" [attr.aria-label]="'common.loading' | translate"></span>
                   } @else if (row.mapping.needsReview) {
-                    <button type="button" class="btn btn-success btn-sm text-white" (click)="markReviewed(row)">
+                    <button type="button" class="btn btn-sm btn-outline btn-primary" (click)="markReviewed(row)">
                       <i class="fas fa-check" aria-hidden="true"></i>
                       {{ 'myMoneyMapping.markReviewed' | translate }}
                     </button>
@@ -158,7 +159,7 @@
             {{ (editingRuleId() === null ? 'common.add' : 'common.save') | translate }}
           </button>
           @if (editingRuleId() !== null) {
-            <button type="button" class="btn btn-ghost h-10 min-h-10" (click)="resetRuleForm()">{{ 'common.cancel' | translate }}</button>
+            <button type="button" class="btn btn-outline btn-primary h-10 min-h-10" (click)="resetRuleForm()">{{ 'common.cancel' | translate }}</button>
           }
         </div>
       </form>

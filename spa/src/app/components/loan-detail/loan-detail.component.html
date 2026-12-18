@@ -128,7 +128,7 @@
       />
     </form>
     <div class="modal-action">
-      <button type="button" class="btn btn-ghost" (click)="closePayModal()" [disabled]="isSaving()">
+      <button type="button" class="btn btn-outline btn-primary" (click)="closePayModal()" [disabled]="isSaving()">
         {{ 'common.cancel' | translate }}
       </button>
       <button type="button" class="btn btn-primary" (click)="confirmPay()" [disabled]="isSaving() || payForm.invalid">

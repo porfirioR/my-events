@@ -2,9 +2,10 @@ import { inject, Injectable } from '@angular/core'
 import { TranslateService } from '@ngx-translate/core';
 import { SweetAlertIcon, SweetAlertResult } from 'sweetalert2'
 
-// Mismos botones que el resto de la app: principal relleno y secundario con borde, ancho mínimo
-const CONFIRM_BUTTON = 'btn btn-primary min-w-32 mx-1';
-const CANCEL_BUTTON = 'btn btn-outline btn-primary min-w-32 mx-1';
+// Mismos botones que el resto de la app: principal relleno y secundario con borde, ancho mínimo.
+// Sin el estilo propio de SweetAlert (buttonsStyling: false) los botones quedan pegados al borde inferior: mb-2 da aire
+const CONFIRM_BUTTON = 'btn btn-primary min-w-32 mx-1 mb-2';
+const CANCEL_BUTTON = 'btn btn-outline btn-primary min-w-32 mx-1 mb-2';
 
 @Injectable({
   providedIn: 'root'
