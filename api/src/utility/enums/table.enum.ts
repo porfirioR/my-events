@@ -50,4 +50,10 @@ export enum TableEnum {
   MyMoneyDescriptionRules = 'mymoneydescriptionrules',
   ImportedMovements = 'importedmovements',
   ImportedMovementLinks = 'importedmovementlinks',
+
+  // ===== OAUTH DEL CONECTOR DE CLAUDE (#236) =====
+  OAuthClients = 'oauthclients',
+  OAuthAuthorizationCodes = 'oauthauthorizationcodes',
+  OAuthGrants = 'oauthgrants',
+  OAuthRefreshTokens = 'oauthrefreshtokens',
 }

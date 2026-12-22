@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
-import { Router, RouterModule } from '@angular/router'
+import { ActivatedRoute, Router, RouterModule } from '@angular/router'
 import { TranslateModule, TranslateService } from '@ngx-translate/core'  // ← Agregar TranslateService
 import { LoginFormGroup } from '../../models/forms'
 import { LoginUserApiRequest } from '../../models/api'
@@ -27,6 +27,7 @@ import { PasswordRules } from '../../constants'
 export class LoginComponent {
   private destroyRef = inject(DestroyRef);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private userApiService = inject(UserApiService);
   private alertService = inject(AlertService);
   private authStore = useAuthStore();
@@ -66,7 +67,7 @@ export class LoginComponent {
           this.alertService.showSuccess(
             this.translate.instant('messages.welcomeBack', { email: user.email })
           );
-          this.router.navigate(['']);
+          this.router.navigateByUrl(this.safeReturnUrl());
         }
       },
       error: () => {
@@ -75,5 +76,11 @@ export class LoginComponent {
         );
       },
     });
+  };
+
+  // Solo rutas de la propia app: "//otro-sitio" o "https://..." serían una redirección abierta
+  private safeReturnUrl = (): string => {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    return returnUrl && /^\/(?![/\\])/.test(returnUrl) ? returnUrl : '/';
   };
 }

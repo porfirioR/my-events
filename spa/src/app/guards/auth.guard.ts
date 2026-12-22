@@ -15,6 +15,7 @@ export const authGuard: CanActivateFn = (route, state) => {
     return true;
   }
 
-  router.navigate(['/login']);
+  // Después del login vuelve a donde iba, con la query intacta (p. ej. la pantalla de consentimiento de Claude, #236)
+  router.navigate(['/login'], { queryParams: state.url && state.url !== '/' ? { returnUrl: state.url } : {} });
   return false;
 };

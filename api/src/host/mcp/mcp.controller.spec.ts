@@ -1,96 +1,164 @@
-import { INestApplication, Module } from '@nestjs/common';
+import { INestApplication, Logger, Module, RequestMethod } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { OAuthInMemoryStore } from '../../../test/fakes/oauth-in-memory';
 import { UserManagerService } from '../../manager/services';
-import { McpManagerService } from '../../manager/services/mcp-manager.service';import { MCP_TOKENS } from '../../utility/constants/injection-tokens.const';
-import { McpAuthService } from './mcp-auth.service';
+import { McpManagerService } from '../../manager/services/mcp-manager.service';
+import { OAuthManagerService } from '../../manager/services/oauth-manager.service';
+import { MCP_TOKENS, OAUTH_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { McpHttpHandler } from './mcp-http.handler';
 import { McpController } from './mcp.controller';
 
 const SECRET = 'test-secret';
+const SPA = 'https://spa.example.com';
+const REDIRECT = 'http://localhost:53682/callback';
+const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+
+const store = new OAuthInMemoryStore();
 const userManager = {
   getUserByEmail: async (email: string) => {
     if (email !== 'ana@test.com') throw new Error('not found');
     return { id: 10, email, name: 'Ana', surname: 'Pérez' };
   },
+  getUserById: async (id: number) => (id === 10 ? { id: 10, email: 'ana@test.com', name: 'Ana', surname: 'Pérez' } : null),
 };
+const config = { get: (key: string) => ({ JWT_TOKEN: SECRET, URL: SPA } as Record<string, string>)[key] } as unknown as ConfigService;
+const oauthManager = new OAuthManagerService(store.clientAccess, store.codeAccess, store.grantAccess, userManager as unknown as UserManagerService, config);
 
 @Module({
   controllers: [McpController],
   providers: [
     McpHttpHandler,
-    McpAuthService,
-    JwtService,
-    { provide: ConfigService, useValue: { get: () => SECRET } },
-    { provide: UserManagerService, useValue: userManager },
     {
       provide: MCP_TOKENS.MANAGER_SERVICE,
       // Las tools del dashboard se prueban en mcp-manager.service.spec; acá alcanza con whoami
       useFactory: () => new McpManagerService(userManager as unknown as UserManagerService, {} as never, {} as never),
     },
+    { provide: OAUTH_TOKENS.MANAGER_SERVICE, useValue: oauthManager },
   ],
 })
 class TestModule {}
 
-// Flujo completo sobre HTTP real (Express ⇄ Request/Response del SDK), como lo usa Claude Code en local
+// Flujo OAuth completo sobre HTTP real (Express ⇄ Request/Response), como lo hace Claude:
+// metadata → registro → /authorize → consentimiento → /token → MCP → refresh → revocar
 describe('McpController (HTTP)', () => {
   let app: INestApplication;
   let base: string;
-  let token: string;
 
   beforeAll(async () => {
+    Logger.overrideLogger(false);
     app = await NestFactory.create(TestModule, { logger: false });
-    app.setGlobalPrefix('api');
+    app.setGlobalPrefix('api', {
+      exclude: [
+        { path: '.well-known/oauth-protected-resource', method: RequestMethod.ALL },
+        { path: '.well-known/oauth-authorization-server', method: RequestMethod.ALL },
+      ],
+    });
     await app.listen(0);
-    base = (await app.getUrl()).replace('[::1]', 'localhost');
-    token = await new JwtService().signAsync({ id: 10, email: 'ana@test.com' }, { secret: SECRET });
+    base = (await app.getUrl()).replace('[::1]', 'localhost').replace('127.0.0.1', 'localhost');
   });
 
   afterAll(() => app.close());
 
-  const post = (body: object, auth = `Bearer ${token}`) =>
+  const mcp = (body: object, auth: string) =>
     fetch(`${base}/api/mcp`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: auth },
       body: JSON.stringify(body),
     });
 
-  it('initialize y whoami con token válido', async () => {
-    const init = await post({
-      jsonrpc: '2.0', id: 1, method: 'initialize',
-      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } },
+  const tokenRequest = (params: Record<string, string>) =>
+    fetch(`${base}/api/oauth/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(params).toString(),
     });
-    expect(init.status).toBe(200);
-    expect(init.headers.get('content-type')).toContain('application/json');
-    expect((await init.json()).result.serverInfo.name).toBe('my-events');
 
-    const call = await post({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'whoami', arguments: {} } });
+  const whoami = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'whoami', arguments: {} } };
+
+  it('sin token responde 401 y la metadata lleva al servidor de autorización', async () => {
+    const unauthorized = await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, '');
+    expect(unauthorized.status).toBe(401);
+    const header = unauthorized.headers.get('www-authenticate')!;
+    const resourceMetadataUrl = /resource_metadata="([^"]+)"/.exec(header)![1];
+    expect(resourceMetadataUrl).toBe(`${base}/.well-known/oauth-protected-resource`);
+
+    const resource = await (await fetch(resourceMetadataUrl)).json();
+    expect(resource.resource).toBe(`${base}/api/mcp`);
+    const server = await (await fetch(`${resource.authorization_servers[0]}/.well-known/oauth-authorization-server`)).json();
+    expect(server.token_endpoint).toBe(`${base}/api/oauth/token`);
+  });
+
+  it('el JWT del SPA ya no abre el MCP', async () => {
+    const spaJwt = await new JwtService().signAsync({ id: 10, email: 'ana@test.com' }, { secret: SECRET });
+
+    expect((await mcp(whoami, `Bearer ${spaJwt}`)).status).toBe(401);
+  });
+
+  it('registro, autorización, tokens, MCP, refresh y revocación', async () => {
+    // 1. Registro dinámico
+    const registration = await fetch(`${base}/api/oauth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Claude Code', redirect_uris: [REDIRECT] }),
+    });
+    expect(registration.status).toBe(201);
+    const { client_id: clientId } = await registration.json();
+
+    // 2. /authorize manda a la pantalla de consentimiento del SPA
+    const query = new URLSearchParams({
+      client_id: clientId, redirect_uri: REDIRECT, response_type: 'code', code_challenge: CHALLENGE,
+      code_challenge_method: 'S256', state: 'st-9', resource: `${base}/api/mcp`,
+    });
+    const authorize = await fetch(`${base}/api/oauth/authorize?${query}`, { redirect: 'manual' });
+    expect(authorize.status).toBe(302);
+    const consentUrl = new URL(authorize.headers.get('location')!);
+    expect(`${consentUrl.origin}${consentUrl.pathname}`).toBe(`${SPA}/oauth/consent`);
+
+    // 3. El usuario toca Permitir (lo que hace el API principal con la sesión del SPA)
+    const callback = new URL(await oauthManager.decideConsent(10, consentUrl.searchParams, true));
+    expect(callback.searchParams.get('state')).toBe('st-9');
+
+    // 4. Claude canjea el código
+    const tokenResponse = await tokenRequest({
+      grant_type: 'authorization_code', code: callback.searchParams.get('code')!, client_id: clientId,
+      redirect_uri: REDIRECT, code_verifier: VERIFIER, resource: `${base}/api/mcp`,
+    });
+    expect(tokenResponse.status).toBe(200);
+    expect(tokenResponse.headers.get('cache-control')).toBe('no-store');
+    const tokens = await tokenResponse.json();
+
+    // 5. El MCP responde con el usuario que autorizó
+    const call = await mcp(whoami, `Bearer ${tokens.access_token}`);
     expect((await call.json()).result.structuredContent).toEqual({ name: 'Ana Pérez', email: 'ana@test.com' });
+
+    // 6. Refresh con rotación
+    const refreshed = await (await tokenRequest({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId })).json();
+    expect(refreshed.refresh_token).not.toBe(tokens.refresh_token);
+    expect((await mcp(whoami, `Bearer ${refreshed.access_token}`)).status).toBe(200);
+
+    // 7. Revocar corta el acceso al instante
+    const revoke = await fetch(`${base}/api/oauth/revoke`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: refreshed.refresh_token }).toString(),
+    });
+    expect(revoke.status).toBe(200);
+    expect((await mcp(whoami, `Bearer ${refreshed.access_token}`)).status).toBe(401);
   });
 
-  it('las notificaciones (sin id) responden 202', async () => {
-    const response = await post({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  it('un código inválido responde invalid_grant', async () => {
+    const response = await tokenRequest({ grant_type: 'authorization_code', code: 'nope', client_id: 'x' });
 
-    expect(response.status).toBe(202);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('invalid_grant');
   });
 
-  it('sin token responde 401 con la URL de la metadata', async () => {
-    const response = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, '');
+  it('GET al MCP sin token responde 401 sin dejar la conexión abierta', async () => {
+    const response = await fetch(`${base}/api/mcp`, { headers: { accept: 'text/event-stream' } });
 
     expect(response.status).toBe(401);
-    expect(response.headers.get('www-authenticate')).toBe(`Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`);
-  });
-
-  it('GET con token responde 405 sin dejar la conexión abierta', async () => {
-    const response = await fetch(`${base}/api/mcp`, { headers: { accept: 'text/event-stream', authorization: `Bearer ${token}` } });
-
-    expect(response.status).toBe(405);
-  });
-
-  it('la metadata apunta al endpoint MCP', async () => {
-    const response = await fetch(`${base}/api/.well-known/oauth-protected-resource`);
-
-    expect((await response.json()).resource).toBe(`${base}/api/mcp`);
   });
 });

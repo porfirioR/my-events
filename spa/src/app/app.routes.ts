@@ -113,6 +113,13 @@ export const routes: Routes = [
       // Rutas anteriores (#230, #231)
       { path: 'imports/mymoney', redirectTo: 'mymoney/import', pathMatch: 'full' },
       { path: 'imports/mymoney/categories', redirectTo: 'mymoney/categories', pathMatch: 'full' },
+      // Pantalla de consentimiento del conector de Claude (#236): llega desde /authorize del servidor OAuth
+      {
+        path: 'oauth/consent',
+        title: 'Connect',
+        canActivate: [authGuard],
+        loadComponent: () => import('./components/oauth-consent/oauth-consent.component').then((x) => x.OAuthConsentComponent),
+      },
       {
         path: 'debts',
         title: 'Debts',

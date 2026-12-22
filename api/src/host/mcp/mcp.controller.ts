@@ -11,7 +11,16 @@ import { McpHttpHandler } from './mcp-http.handler';
 export class McpController {
   constructor(private readonly mcpHttpHandler: McpHttpHandler) {}
 
-  @All(['mcp', '.well-known/oauth-protected-resource'])
+  // /.well-known queda fuera del prefijo /api (main.ts), como en producción
+  @All([
+    'mcp',
+    '.well-known/oauth-protected-resource',
+    '.well-known/oauth-authorization-server',
+    'oauth/register',
+    'oauth/authorize',
+    'oauth/token',
+    'oauth/revoke',
+  ])
   async handle(@Req() req: ExpressRequest, @Res() res: ExpressResponse): Promise<void> {
     const response = await this.mcpHttpHandler.handle(this.toWebRequest(req), req.method === 'POST' ? req.body : undefined);
 

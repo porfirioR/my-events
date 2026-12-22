@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core'
 import { ConfigService } from '@nestjs/config'
-import { Logger } from '@nestjs/common'
+import { Logger, RequestMethod } from '@nestjs/common'
 import { AppModule } from './app.module'
 import { LOCAL_DEV, SPA_URL, SPA_URL2 } from './utility/constants'
 
@@ -17,7 +17,13 @@ async function bootstrap() {
 
   const isLocalDev: boolean = configService.get<boolean>(LOCAL_DEV) || false;
 
-  app.setGlobalPrefix('api')
+  // La metadata OAuth del conector de Claude (#236) va en la raíz: los clientes la buscan en /.well-known/...
+  app.setGlobalPrefix('api', {
+    exclude: [
+      { path: '.well-known/oauth-protected-resource', method: RequestMethod.ALL },
+      { path: '.well-known/oauth-authorization-server', method: RequestMethod.ALL },
+    ],
+  })
   app.enableCors({
     origin: [
       configService.get<string>(SPA_URL),

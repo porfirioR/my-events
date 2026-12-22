@@ -10,7 +10,7 @@ import { CollaboratorAccessService } from './services/collaborator-access.servic
 import { CollaboratorMatchRequestAccessService } from './services/collaborator-match-request-access.service';
 import { PaymentAccessService } from './services/payment-access.service';
 import { UserAccessService } from './services/user-access.service';
-import { ACCOUNT_TOKENS, DASHBOARD_TOKENS, FINANCIAL_INSTITUTION_TOKENS, IMPORT_TOKENS, LOAN_TOKENS, SAVINGS_TOKENS, TRAVEL_TOKENS } from '../../utility/constants/injection-tokens.const';
+import { ACCOUNT_TOKENS, DASHBOARD_TOKENS, FINANCIAL_INSTITUTION_TOKENS, IMPORT_TOKENS, LOAN_TOKENS, OAUTH_TOKENS, SAVINGS_TOKENS, TRAVEL_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { SavingsInstallmentAccessService } from './services/savings-installment-access.service';
 import { SavingsDepositAccessService } from './services/savings-deposit-access.service';
 import { LoanAccessService } from './services/loan-access.service';
@@ -26,6 +26,9 @@ import { MyMoneyCategoryMappingAccessService } from './services/mymoney-category
 import { MyMoneyDescriptionRuleAccessService } from './services/mymoney-description-rule-access.service';
 import { ImportedMovementAccessService } from './services/imported-movement-access.service';
 import { ImportedMovementLinkAccessService } from './services/imported-movement-link-access.service';
+import { OAuthClientAccessService } from './services/oauth-client-access.service';
+import { OAuthAuthorizationCodeAccessService } from './services/oauth-authorization-code-access.service';
+import { OAuthGrantAccessService } from './services/oauth-grant-access.service';
 
 @Module({
   imports: [
@@ -103,6 +106,21 @@ import { ImportedMovementLinkAccessService } from './services/imported-movement-
     {
       provide: IMPORT_TOKENS.IMPORTED_MOVEMENT_LINK_ACCESS_SERVICE,
       useExisting: ImportedMovementLinkAccessService,
+    },
+    OAuthClientAccessService,
+    {
+      provide: OAUTH_TOKENS.CLIENT_ACCESS_SERVICE,
+      useExisting: OAuthClientAccessService,
+    },
+    OAuthAuthorizationCodeAccessService,
+    {
+      provide: OAUTH_TOKENS.AUTHORIZATION_CODE_ACCESS_SERVICE,
+      useExisting: OAuthAuthorizationCodeAccessService,
+    },
+    OAuthGrantAccessService,
+    {
+      provide: OAUTH_TOKENS.GRANT_ACCESS_SERVICE,
+      useExisting: OAuthGrantAccessService,
     },
     UserFinancialSettingsAccessService,
     {
@@ -241,6 +259,9 @@ import { ImportedMovementLinkAccessService } from './services/imported-movement-
     IMPORT_TOKENS.DESCRIPTION_RULE_ACCESS_SERVICE,
     IMPORT_TOKENS.IMPORTED_MOVEMENT_ACCESS_SERVICE,
     IMPORT_TOKENS.IMPORTED_MOVEMENT_LINK_ACCESS_SERVICE,
+    OAUTH_TOKENS.CLIENT_ACCESS_SERVICE,
+    OAUTH_TOKENS.AUTHORIZATION_CODE_ACCESS_SERVICE,
+    OAUTH_TOKENS.GRANT_ACCESS_SERVICE,
   ],
 })
 export class DataModule {}

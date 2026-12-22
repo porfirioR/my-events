@@ -18,12 +18,13 @@ const getHandler = () => {
 
 app.http('mcp', {
   route: '{*segments}',
-  methods: ['GET', 'POST', 'DELETE'],
+  // OPTIONS: preflight de CORS de los endpoints OAuth (#236)
+  methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   authLevel: 'anonymous',
   handler: async (req, context) => {
     try {
       const handler = await getHandler();
-      const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
+      const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS';
       const request = new Request(req.url, {
         method: req.method,
         headers: Object.fromEntries(req.headers.entries()),

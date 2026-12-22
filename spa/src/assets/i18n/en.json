@@ -1850,5 +1850,16 @@
     "errorTitle": "Something went wrong",
     "infoTitle": "Information",
     "accept": "Close"
+  },
+  "oauthConsent": {
+    "title": "Connect to my-events",
+    "subtitle": "{{client}} wants to access your my-events account.",
+    "permissionsTitle": "It will be able to:",
+    "permissionRead": "See your net worth, accounts, savings, maturities, loans and indicators.",
+    "readOnly": "Read only: it cannot create, change or delete anything.",
+    "returnTo": "When you allow, you go back to {{host}}.",
+    "allow": "Allow",
+    "loading": "Loading",
+    "invalidRequest": "The connection request is not valid or has expired. Connect again from Claude."
   }
 }

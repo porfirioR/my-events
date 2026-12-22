@@ -1,0 +1,53 @@
+<section>
+  <article class="max-w-lg mx-auto bg-base-100 rounded-xl shadow-lg p-6 border-indigo-500 ring-indigo-500 ring-1">
+    <header class="mb-6 text-center">
+      <i class="fas fa-plug text-3xl text-primary mb-3" aria-hidden="true"></i>
+      <h1 class="text-xl font-bold leading-tight tracking-tight text-base-content md:text-2xl">
+        {{ 'oauthConsent.title' | translate }}
+      </h1>
+    </header>
+
+    @if (invalid()) {
+      <div role="alert" class="alert alert-error alert-soft">
+        <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ 'oauthConsent.invalidRequest' | translate }}</span>
+      </div>
+    } @else if (consent(); as consent) {
+      <p class="text-base-content mb-4 text-center">
+        {{ 'oauthConsent.subtitle' | translate: { client: consent.clientName } }}
+      </p>
+
+      <section class="rounded-lg bg-base-200 p-4 mb-4 space-y-2">
+        <h2 class="font-semibold text-base-content">{{ 'oauthConsent.permissionsTitle' | translate }}</h2>
+        <p class="flex gap-2 text-sm text-base-content">
+          <i class="fas fa-eye text-primary mt-1" aria-hidden="true"></i>
+          <span>{{ 'oauthConsent.permissionRead' | translate }}</span>
+        </p>
+        <p class="flex gap-2 text-sm text-base-content/70">
+          <i class="fas fa-lock mt-1" aria-hidden="true"></i>
+          <span>{{ 'oauthConsent.readOnly' | translate }}</span>
+        </p>
+      </section>
+
+      <p class="text-xs text-base-content/60 mb-6 text-center">
+        {{ 'oauthConsent.returnTo' | translate: { host: consent.redirectHost } }}
+      </p>
+
+      <footer class="flex justify-end gap-3">
+        <button type="button" class="btn btn-outline btn-primary" [disabled]="deciding()" (click)="decide(false)">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button type="button" class="btn btn-primary" [disabled]="deciding()" (click)="decide(true)">
+          @if (deciding()) {
+            <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+          }
+          {{ 'oauthConsent.allow' | translate }}
+        </button>
+      </footer>
+    } @else {
+      <div class="flex justify-center py-6">
+        <span class="loading loading-dots loading-md" [attr.aria-label]="'oauthConsent.loading' | translate"></span>
+      </div>
+    }
+  </article>
+</section>

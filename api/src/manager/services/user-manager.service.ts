@@ -140,6 +140,14 @@ export class UserManagerService {
   };
 
   /**
+   * Obtiene un usuario por id; null si no existe
+   */
+  public getUserById = async (id: number): Promise<UserModel | null> => {
+    const accessModel = await this.userAccessService.getUserById(id);
+    return accessModel ? this.getUserModel(accessModel) : null;
+  };
+
+  /**
    * Verifica el email del usuario
    */
   public verifyEmail = async (request: VerifyEmailRequest): Promise<SignModel> => {
