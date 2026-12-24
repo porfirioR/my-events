@@ -1850,5 +1850,16 @@
     "errorTitle": "Algo salió mal",
     "infoTitle": "Información",
     "accept": "Aceptar"
+  },
+  "oauthConsent": {
+    "title": "Conectar con my-events",
+    "subtitle": "{{client}} quiere acceder a tu cuenta de my-events.",
+    "permissionsTitle": "Va a poder:",
+    "permissionRead": "Ver tu patrimonio, cuentas, ahorros, vencimientos, préstamos e indicadores.",
+    "readOnly": "Solo lectura: no puede crear, cambiar ni borrar nada.",
+    "returnTo": "Al permitir volvés a {{host}}.",
+    "allow": "Permitir",
+    "loading": "Cargando",
+    "invalidRequest": "El pedido de conexión no es válido o ya venció. Volvé a conectar desde Claude."
   }
 }

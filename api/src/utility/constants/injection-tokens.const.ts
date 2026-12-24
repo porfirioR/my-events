@@ -74,3 +74,11 @@ export const JOBS_TOKENS = {
 export const MCP_TOKENS = {
   MANAGER_SERVICE: Symbol('IMcpManagerService'),
 } as const;
+
+// Servidor OAuth del conector de Claude (#236)
+export const OAUTH_TOKENS = {
+  CLIENT_ACCESS_SERVICE: Symbol('IOAuthClientAccessService'),
+  AUTHORIZATION_CODE_ACCESS_SERVICE: Symbol('IOAuthAuthorizationCodeAccessService'),
+  GRANT_ACCESS_SERVICE: Symbol('IOAuthGrantAccessService'),
+  MANAGER_SERVICE: Symbol('IOAuthManagerService'),
+} as const;

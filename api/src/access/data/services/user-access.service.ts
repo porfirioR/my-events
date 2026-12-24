@@ -107,6 +107,18 @@ export class UserAccessService extends BaseAccessService {
     return this.getUser(data);
   };
 
+  // null si no existe: el conector de Claude (#236) solo tiene el id del usuario al renovar el token
+  public getUserById = async (id: number): Promise<UserAccessModel | null> => {
+    const { data, error } = await this.dbContext
+      .from(TableEnum.Users)
+      .select()
+      .eq(DatabaseColumns.EntityId, id)
+      .maybeSingle<UserEntity>();
+
+    if (error) throw new InternalServerErrorException(error.message);
+    return data ? this.getUser(data) : null;
+  };
+
   private getUser = (entity: UserEntity): UserAccessModel => new UserAccessModel(
     entity.id,
     entity.email,

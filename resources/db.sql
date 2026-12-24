@@ -1590,3 +1590,80 @@ ALTER TABLE importedmovementlinks ADD CONSTRAINT check_importedmovementlinks_sin
     num_nonnulls(savingsinstallmentid, loaninstallmentid, savingsgoalid) = 1
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_importedmovementlinks_savingsgoal ON importedmovementlinks(savingsgoalid) WHERE savingsgoalid IS NOT NULL;
+
+-- =====================================================
+-- PARTE 37: SERVIDOR OAUTH DEL CONECTOR DE CLAUDE (#236)
+-- =====================================================
+-- Cada usuario conecta su propia cuenta de Claude con el login de my-events (OAuth 2.1 con PKCE).
+-- Ningún secreto se guarda en claro: códigos y refresh tokens se guardan como hash SHA-256.
+--
+-- Clientes registrados solos (registro dinámico, RFC 7591): Claude web, escritorio, Claude Code...
+-- Son clientes públicos (sin secreto): la seguridad la dan PKCE y las redirect_uri registradas.
+CREATE TABLE IF NOT EXISTS oauthclients (
+    id SERIAL PRIMARY KEY,
+    clientid VARCHAR(64) NOT NULL UNIQUE,
+    clientname VARCHAR(200) NOT NULL,
+    redirecturis TEXT[] NOT NULL CHECK (cardinality(redirecturis) BETWEEN 1 AND 10),
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE oauthclients DISABLE ROW LEVEL SECURITY;
+
+-- Código que se emite cuando el usuario toca "Permitir": un solo uso (usedat) y vence en minutos.
+-- Guarda lo que hay que volver a comprobar al canjearlo: cliente, redirect_uri, PKCE y recurso.
+CREATE TABLE IF NOT EXISTS oauthauthorizationcodes (
+    id SERIAL PRIMARY KEY,
+    codehash VARCHAR(64) NOT NULL UNIQUE,
+    clientid INT NOT NULL,
+    userid INT NOT NULL,
+    redirecturi TEXT NOT NULL,
+    codechallenge VARCHAR(128) NOT NULL,
+    resource TEXT NULL,
+    expiresat TIMESTAMP NOT NULL,
+    usedat TIMESTAMP NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (clientid) REFERENCES oauthclients(id) ON DELETE CASCADE,
+    FOREIGN KEY (userid) REFERENCES users(id) ON DELETE CASCADE
+);
+
+ALTER TABLE oauthauthorizationcodes DISABLE ROW LEVEL SECURITY;
+
+-- Conexión de un usuario con un cliente (una por cada vez que autoriza). Revocarla corta el acceso al
+-- instante: cada access token lleva el id de la conexión y se comprueba en cada llamada al MCP.
+CREATE TABLE IF NOT EXISTS oauthgrants (
+    id SERIAL PRIMARY KEY,
+    userid INT NOT NULL,
+    clientid INT NOT NULL,
+    lastusedat TIMESTAMP NULL,
+    revokedat TIMESTAMP NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (userid) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (clientid) REFERENCES oauthclients(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS ix_oauthgrants_user ON oauthgrants(userid);
+
+ALTER TABLE oauthgrants DISABLE ROW LEVEL SECURITY;
+
+-- Refresh tokens con rotación: cada uso marca usedat y emite uno nuevo. Si llega uno ya usado, alguien
+-- lo copió: se revoca toda la conexión.
+CREATE TABLE IF NOT EXISTS oauthrefreshtokens (
+    id SERIAL PRIMARY KEY,
+    grantid INT NOT NULL,
+    tokenhash VARCHAR(64) NOT NULL UNIQUE,
+    expiresat TIMESTAMP NOT NULL,
+    usedat TIMESTAMP NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (grantid) REFERENCES oauthgrants(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS ix_oauthrefreshtokens_grant ON oauthrefreshtokens(grantid);
+
+ALTER TABLE oauthrefreshtokens DISABLE ROW LEVEL SECURITY;
