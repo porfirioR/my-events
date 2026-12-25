@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { GlossaryTerm } from '../glossary/glossary.component';
+import { HelpTipComponent } from '../help-tip/help-tip.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith } from 'rxjs';
 import { useCurrencyStore, useDashboardStore } from '../../store';
@@ -48,7 +50,7 @@ const STATUS_CLASSES: Record<HealthStatus, { badge: string; text: string; ring: 
 @Component({
   selector: 'app-financial-health',
   templateUrl: './financial-health.component.html',
-  imports: [CommonModule, RouterModule, TranslateModule],
+  imports: [CommonModule, RouterModule, TranslateModule, HelpTipComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
 })
@@ -96,6 +98,9 @@ export class FinancialHealthComponent {
         : this.translate.instant('financialHealth.sourceManual'),
     };
   });
+
+  /** Término del glosario que explica cada indicador */
+  protected readonly helpTerms: Record<string, GlossaryTerm> = { cushion: 'cushion', savings: 'savingsRate', debt: 'debtRate' };
 
   protected indicators = computed<HealthIndicatorView[]>(() => {
     const h = this.health();

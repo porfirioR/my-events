@@ -87,11 +87,19 @@ The local API uses the Supabase database in `api/.env`. If that is the productio
 | `get_net_worth` | "How much cash do I have available?", "How much do I have at bank X?" |
 | `get_net_worth_history` | "How did my net worth grow this year?" |
 | `get_upcoming_maturities` | "What matures in March?", "When do I collect my fixed deposit?" |
-| `get_debts` | "How much do I owe?", "Who owes me money?", "Do I have overdue installments?" |
+| `get_debts` | "How much do I owe?", "Who owes me money for the loan?", "Do I have overdue installments?" |
 | `get_financial_health` | "How many months could I live without income?", "What is my savings rate?" |
+| `get_savings_goals` | "How are my savings going?", "How much is left for the car goal?", "How much did I earn with the CDA I collected?" |
+| `get_accounts` | "How much do I have in each account?", "Which accounts did I not update?" |
+| `get_monthly_summary` | "How much did I spend in November and on what?", "Did I spend more than last month?" (needs the MyMoney import) |
+| `get_shared_balances` | "Who owes me money?", "How much do I owe Juan?", "How do the trip accounts stand?" |
 | `whoami` | "Which My Events account am I using?" |
 
+There is also a **`revision_mensual`** prompt: in Claude, pick it from the connector's prompts (the **+** menu in claude.ai, or `/mcp__my-events__revision_mensual` in Claude Code) to get a full monthly review: spending, net worth, indicators, savings, what is due next month and three concrete actions.
+
 **How it works:** OAuth 2.1 with dynamic client registration and PKCE ([`oauth-manager.service.ts`](api/src/manager/services/oauth-manager.service.ts)), a consent screen in the SPA (`/oauth/consent`) and stateless Streamable HTTP with JSON responses ([`mcp-manager.service.ts`](api/src/manager/services/mcp-manager.service.ts)). Tools reuse the same managers as the dashboard, so the numbers match the app. In production the MCP runs in its own Azure Function App (not behind Static Web Apps, which rewrites the `Authorization` header); locally it is served by the Nest API at `http://localhost:3000/api/mcp` (see [Test it locally](#test-it-locally)).
+
+**Limits:** 60 tool calls per minute per user, 30 token requests every 10 minutes per client and 60 client registrations per hour per IP. Over the limit the server answers `429` with a `Retry-After` header. Each call is logged with the user id, tool names, duration and result only, never arguments or amounts.
 
 ## Tech stack
 
@@ -189,4 +197,4 @@ Work is tracked in GitHub issues grouped by epics and phases:
 
 - **Phases 1–4 (done):** net worth foundations, accounts and balances, dashboard MVP, maturities, debts, history chart and financial health indicators.
 - **Phase 5 (done):** MyMoney integration: import, category mapping, reconciliation and imported consumption in indicators.
-- **Phase 6 (in progress):** Claude connector. Done: MCP endpoint, read-only net worth tools, OAuth 2.1 server and consent screen. Next: connected apps management (#291) and hardening + user guide (#292).
+- **Phase 6 (done):** Claude connector: MCP endpoint, OAuth 2.1 server and consent screen, connected apps management (#291), savings, accounts, monthly summary and shared balances tools (#300), rate limits and call logs (#292), and plain-language texts with help tips and a glossary (#301).

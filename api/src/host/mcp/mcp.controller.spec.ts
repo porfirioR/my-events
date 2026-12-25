@@ -9,6 +9,8 @@ import { OAuthManagerService } from '../../manager/services/oauth-manager.servic
 import { MCP_TOKENS, OAUTH_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { McpHttpHandler } from './mcp-http.handler';
 import { McpController } from './mcp.controller';
+import { McpRateLimiter } from './mcp-rate-limiter';
+import { CacheModule } from '@nestjs/cache-manager';
 
 const SECRET = 'test-secret';
 const SPA = 'https://spa.example.com';
@@ -19,22 +21,26 @@ const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const store = new OAuthInMemoryStore();
 const userManager = {
   getUserByEmail: async (email: string) => {
+    if (email === 'beto@test.com') return { id: 20, email, name: 'Beto', surname: 'Gómez' };
     if (email !== 'ana@test.com') throw new Error('not found');
     return { id: 10, email, name: 'Ana', surname: 'Pérez' };
   },
-  getUserById: async (id: number) => (id === 10 ? { id: 10, email: 'ana@test.com', name: 'Ana', surname: 'Pérez' } : null),
+  getUserById: async (id: number) =>
+    id === 10 ? { id: 10, email: 'ana@test.com', name: 'Ana', surname: 'Pérez' } : id === 20 ? { id: 20, email: 'beto@test.com', name: 'Beto', surname: 'Gómez' } : null,
 };
 const config = { get: (key: string) => ({ JWT_TOKEN: SECRET, URL: SPA } as Record<string, string>)[key] } as unknown as ConfigService;
 const oauthManager = new OAuthManagerService(store.clientAccess, store.codeAccess, store.grantAccess, userManager as unknown as UserManagerService, config);
 
 @Module({
+  imports: [CacheModule.register()],
   controllers: [McpController],
   providers: [
     McpHttpHandler,
+    McpRateLimiter,
     {
       provide: MCP_TOKENS.MANAGER_SERVICE,
       // Las tools del dashboard se prueban en mcp-manager.service.spec; acá alcanza con whoami
-      useFactory: () => new McpManagerService(userManager as unknown as UserManagerService, {} as never, {} as never),
+      useFactory: () => new McpManagerService(userManager as unknown as UserManagerService, {} as never, {} as never, {} as never, {} as never),
     },
     { provide: OAUTH_TOKENS.MANAGER_SERVICE, useValue: oauthManager },
   ],
@@ -147,6 +153,47 @@ describe('McpController (HTTP)', () => {
     });
     expect(revoke.status).toBe(200);
     expect((await mcp(whoami, `Bearer ${refreshed.access_token}`)).status).toBe(401);
+  });
+
+  // Prueba de aislamiento (#292): dos cuentas conectan su Claude; cada una ve solo lo suyo y no puede usar
+  // los tokens ni el código de la otra
+  it('una segunda cuenta ve solo sus datos y no puede reusar tokens de otro usuario', async () => {
+    const connect = async (userId: number) => {
+      const { client_id: clientId } = await (await fetch(`${base}/api/oauth/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ client_name: 'Claude', redirect_uris: [REDIRECT] }),
+      })).json();
+      const query = new URLSearchParams({
+        client_id: clientId, redirect_uri: REDIRECT, response_type: 'code', code_challenge: CHALLENGE,
+        code_challenge_method: 'S256', state: 's', resource: `${base}/api/mcp`,
+      });
+      const code = new URL(await oauthManager.decideConsent(userId, query, true)).searchParams.get('code')!;
+      return { clientId, code };
+    };
+    const exchange = (clientId: string, code: string) => tokenRequest({
+      grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: REDIRECT, code_verifier: VERIFIER, resource: `${base}/api/mcp`,
+    });
+
+    const ana = await connect(10);
+    const beto = await connect(20);
+
+    // El código de Ana no lo puede canjear el cliente de Beto (y queda quemado)
+    expect((await exchange(beto.clientId, ana.code)).status).toBe(400);
+
+    const betoTokens = await (await exchange(beto.clientId, beto.code)).json();
+    const betoWhoami = await (await mcp(whoami, `Bearer ${betoTokens.access_token}`)).json();
+    expect(betoWhoami.result.structuredContent).toEqual({ name: 'Beto Gómez', email: 'beto@test.com' });
+
+    // El refresh token de Beto no sirve con el client_id de Ana
+    const ana2 = await connect(10);
+    const anaTokens = await (await exchange(ana2.clientId, ana2.code)).json();
+    const stolen = await tokenRequest({ grant_type: 'refresh_token', refresh_token: betoTokens.refresh_token, client_id: ana2.clientId });
+    expect(stolen.status).toBe(400);
+
+    // Ana sigue viendo solo lo suyo
+    const anaWhoami = await (await mcp(whoami, `Bearer ${anaTokens.access_token}`)).json();
+    expect(anaWhoami.result.structuredContent).toEqual({ name: 'Ana Pérez', email: 'ana@test.com' });
   });
 
   it('un código inválido responde invalid_grant', async () => {

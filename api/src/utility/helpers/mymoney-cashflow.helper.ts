@@ -64,6 +64,18 @@ export interface CashflowSummary {
 const MOVED_MONEY_MAX_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Un mes se considera importado completo si hay movimientos de sus últimos días (lo usan el resumen
+// mensual por email, #263, y el conector de Claude, #300)
+export const MYMONEY_IMPORT_LAST_DAYS = 5;
+
+// Desglose de un mes para el conector de Claude (#300)
+export interface CashflowMonthDetail {
+  // Consumo bruto por categoría (sin descontar reintegros), de mayor a menor
+  consumptionByCategory: { categoryExternalId: string; amount: number }[];
+  // Todo lo que salió como transferencia: aportes a ahorros, cuotas de préstamos, pase entre cuentas…
+  transfersOut: number;
+}
+
 export class MyMoneyCashflowHelper {
   // Los últimos `count` meses completos antes del mes de today ('YYYY-MM-DD'), del más viejo al más nuevo:
   // el mes en curso no entra porque todavía no terminó
@@ -102,8 +114,7 @@ export class MyMoneyCashflowHelper {
   ): CashflowSummary {
     const categoryById = new Map(categories.map(category => [category.categoryExternalId, category]));
     const byMonth = new Map(months.map(month => [month, MyMoneyCashflowHelper.emptyMonth(month)]));
-    const kindOf = (movement: CashflowMovement): number => categoryById.get(movement.categoryExternalId)?.kind
-      ?? (movement.movementType === MyMoneyMovementTypeEnum.Expense ? MyMoneyCategoryKind.Consumption : MyMoneyCategoryKind.Income);
+    const kindOf = (movement: CashflowMovement): number => MyMoneyCashflowHelper.kindOf(movement, categoryById);
     const sorted = [...movements].sort((a, b) => a.date.localeCompare(b.date));
     // Transferencias que entran (también de los días vecinos a los meses), para detectar la plata que se mueve
     const incomingTransfers = sorted
@@ -158,6 +169,47 @@ export class MyMoneyCashflowHelper {
       monthlyNetConsumption: average(month => month.netConsumption),
       monthlySavingsContributions: average(month => month.savingsContributions),
     };
+  }
+
+  // Consumo por categoría y transferencias que salieron en un mes 'YYYY-MM', con la misma clasificación
+  // que summarize (una categoría sin mapeo usa el default de su tipo)
+  static monthDetail(movements: CashflowMovement[], categories: CashflowCategory[], month: string): CashflowMonthDetail {
+    const categoryById = new Map(categories.map(category => [category.categoryExternalId, category]));
+    const byCategory = new Map<string, number>();
+    let transfersOut = 0;
+
+    movements
+      .filter(movement => movement.date.startsWith(month) && movement.movementType === MyMoneyMovementTypeEnum.Expense)
+      .forEach(movement => {
+        const amount = Number(movement.amount);
+        const kind = MyMoneyCashflowHelper.kindOf(movement, categoryById);
+        if (kind === MyMoneyCategoryKind.Consumption) {
+          byCategory.set(movement.categoryExternalId, (byCategory.get(movement.categoryExternalId) ?? 0) + amount);
+        } else if (kind === MyMoneyCategoryKind.Transfer) {
+          transfersOut += amount;
+        }
+      });
+
+    return {
+      consumptionByCategory: [...byCategory.entries()]
+        .map(([categoryExternalId, amount]) => ({ categoryExternalId, amount }))
+        .sort((a, b) => b.amount - a.amount),
+      transfersOut,
+    };
+  }
+
+  // Mes 'YYYY-MM' ya terminado (antes del mes de today) con algún movimiento en sus últimos días
+  static isMonthFullyImported(movementDates: string[], month: string, today: string): boolean {
+    if (month >= today.substring(0, 7)) return false;
+    const [year, monthNumber] = month.split('-').map(Number);
+    const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const firstOfLastDays = `${month}-${String(lastDay - MYMONEY_IMPORT_LAST_DAYS + 1).padStart(2, '0')}`;
+    return movementDates.some(date => date.startsWith(month) && date >= firstOfLastDays);
+  }
+
+  private static kindOf(movement: CashflowMovement, categoryById: Map<string, CashflowCategory>): number {
+    return categoryById.get(movement.categoryExternalId)?.kind
+      ?? (movement.movementType === MyMoneyMovementTypeEnum.Expense ? MyMoneyCategoryKind.Consumption : MyMoneyCategoryKind.Income);
   }
 
   private static emptyMonth(month: string): CashflowMonth {

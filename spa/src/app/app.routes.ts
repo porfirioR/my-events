@@ -127,6 +127,13 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () => import('./components/connected-apps/connected-apps.component').then((x) => x.ConnectedAppsComponent),
       },
+      // Glosario "¿Qué significa?" (#301)
+      {
+        path: 'glossary',
+        title: 'Glossary',
+        canActivate: [authGuard],
+        loadComponent: () => import('./components/glossary/glossary.component').then((x) => x.GlossaryComponent),
+      },
       {
         path: 'debts',
         title: 'Debts',

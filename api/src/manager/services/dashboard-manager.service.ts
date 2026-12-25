@@ -9,7 +9,7 @@ import {
 } from '../../utility/constants/injection-tokens.const';
 import { IDashboardAccessService } from '../../access/contract/dashboard';
 import { IAccountAccessService, IAccountBalanceSnapshotAccessService, AccountBalanceSnapshotAccessModel } from '../../access/contract/accounts';
-import { ISavingsDepositAccessService, ISavingsGoalAccessService, ISavingsInstallmentAccessService } from '../../access/contract/savings';
+import { ISavingsDepositAccessService, ISavingsGoalAccessService, ISavingsInstallmentAccessService, SavingsGoalAccessModel, SavingsInstallmentAccessModel } from '../../access/contract/savings';
 import { IUserFinancialSettingsAccessService, UpsertUserFinancialSettingsAccessRequest, UserFinancialSettingsAccessModel } from '../../access/contract/financial-settings';
 import { ILoanAccessService, ILoanInstallmentAccessService, LoanAccessModel } from '../../access/contract/loans';
 import { IFinancialInstitutionAccessService } from '../../access/contract/financial-institutions';
@@ -17,6 +17,9 @@ import {
   IImportedMovementAccessService,
   IMyMoneyCategoryMappingAccessService,
   IMyMoneyDescriptionRuleAccessService,
+  ImportedMovementAccessModel,
+  MyMoneyCategoryMappingAccessModel,
+  MyMoneyDescriptionRuleAccessModel,
 } from '../../access/contract/mymoney';
 import {
   DebtsOverviewHelper,
@@ -26,7 +29,8 @@ import {
   NetWorthCalculatorHelper,
   NetWorthHistoryHelper,
 } from '../../utility/helpers';
-import { LoanDirection, NetWorthLiquidity } from '../../utility/enums';
+import { LoanDirection, NetWorthLiquidity, ProgressionType } from '../../utility/enums';
+import { CashflowCategory, CashflowMonth, CashflowMovement, CashflowRule } from '../../utility/helpers/mymoney-cashflow.helper';
 import { DashboardSummaryModel } from '../models/dashboard/dashboard-summary.model';
 import { NetWorthCurrencyModel, NetWorthInstitutionModel, NetWorthItemModel, NetWorthSummaryModel } from '../models/dashboard/net-worth-summary.model';
 import { NetWorthHistoryCurrencyModel, NetWorthHistoryModel, NetWorthHistoryPointModel } from '../models/dashboard/net-worth-history.model';
@@ -34,6 +38,9 @@ import { MaturityCalendarModel, MaturityEventModel, MaturityMonthModel } from '.
 import { DebtsLoanModel, DebtsOverviewModel } from '../models/dashboard/debts-overview.model';
 import { FinancialHealthModel, FinancialSettingsModel, HealthIndicatorModel, HealthThresholdsModel } from '../models/dashboard/financial-health.model';
 import { UpsertFinancialSettingsRequest } from '../models/dashboard/upsert-financial-settings-request';
+import { SavingsOverviewGoalModel, SavingsOverviewInstallmentModel, SavingsOverviewModel, SavingsOverviewTotalModel } from '../models/dashboard/savings-overview.model';
+import { AccountOverviewModel, AccountsOverviewModel, AccountsOverviewTotalModel } from '../models/dashboard/accounts-overview.model';
+import { MonthlyCashflowCategoryModel, MonthlyCashflowModel, MonthlyCashflowTotalsModel } from '../models/dashboard/monthly-cashflow.model';
 
 // Meses del gráfico de evolución del patrimonio (#229): por defecto 12, como máximo 36
 const NET_WORTH_HISTORY_DEFAULT_MONTHS = 12;
@@ -49,6 +56,13 @@ const DEFAULT_THRESHOLDS = new HealthThresholdsModel(6, 3, 20, 10, 30, 40);
 const SAVINGS_STATUSES_CLOSED = [4, 5];
 // Meses completos que se promedian con los datos de MyMoney (#234)
 const HEALTH_IMPORTED_MONTHS = 6;
+// Conector de Claude (#300): estados de savingsstatus con plata (como el patrimonio), estados de cuota
+// y cuántas categorías de consumo devuelve el resumen del mes
+const SAVINGS_STATUSES_WITH_MONEY = [1, 2, 3];
+const INSTALLMENT_PENDING = 1;
+const INSTALLMENT_PAID = 2;
+const INSTALLMENT_SKIPPED = 3;
+const MONTHLY_TOP_CATEGORIES = 10;
 // Idiomas del resumen mensual por email (#263)
 const SUMMARY_LANGUAGES = ['es', 'en'];
 
@@ -408,18 +422,8 @@ export class DashboardManagerService {
 
     // Con MyMoney importado en todos los meses, ingreso, gasto esencial y aportes salen de ahí;
     // si falta algún mes se usan los parámetros manuales y las cuotas de ahorro del mes (#228)
-    const cashflow = MyMoneyCashflowHelper.summarize(
-      movements.map(m => ({ date: m.date, movementType: m.movementType, amount: m.amount, categoryExternalId: m.categoryExternalId, note: m.note })),
-      mappings.map(m => ({
-        categoryExternalId: m.categoryExternalId,
-        kind: m.kind,
-        isEssential: m.isEssential,
-        isExtraordinary: m.isExtraordinary,
-        savingsGoalId: m.target.savingsGoalId,
-      })),
-      rules.map(r => ({ pattern: r.pattern, savingsGoalId: r.target.savingsGoalId })),
-      importedMonths,
-    );
+    const inputs = this.toCashflowInputs(movements, mappings, rules);
+    const cashflow = MyMoneyCashflowHelper.summarize(inputs.movements, inputs.categories, inputs.rules, importedMonths);
     const useImported = cashflow.complete;
     const monthlyNetIncome = useImported ? cashflow.monthlyNetIncome : settings.monthlyNetIncome;
     const monthlyEssentialExpense = useImported ? cashflow.monthlyEssentialExpense : settings.monthlyEssentialExpense;
@@ -452,6 +456,211 @@ export class DashboardManagerService {
       cashflow.months.filter(m => m.movementCount === 0).map(m => m.month),
       movements.length > 0 ? cashflow.monthlyNetConsumption : null,
     );
+  };
+
+  // ==================== CONECTOR DE CLAUDE (#300) ====================
+
+  // Todas las metas de ahorro con avance, cuotas, vencimiento y rendimiento. Las cuotas de todas las metas
+  // se traen en una sola consulta.
+  public getSavingsOverview = async (userId: number, today: string): Promise<SavingsOverviewModel> => {
+    const [goals, institutionNames, accounts] = await Promise.all([
+      this.savingsGoalAccessService.getAll(userId),
+      this.getInstitutionNames(userId),
+      this.accountAccessService.getAll(userId),
+    ]);
+    const installments = await this.savingsInstallmentAccessService.getByGoalIds(goals.map(g => g.id));
+    const accountNames = new Map(accounts.map(a => [a.id, a.name]));
+    const installmentsByGoal = new Map<number, SavingsInstallmentAccessModel[]>();
+    installments.forEach(i => installmentsByGoal.set(i.savingsGoalId, [...(installmentsByGoal.get(i.savingsGoalId) ?? []), i]));
+
+    const models = goals.map(goal => {
+      const goalInstallments = (installmentsByGoal.get(goal.id) ?? []).filter(i => i.statusId !== INSTALLMENT_SKIPPED);
+      const pending = goalInstallments
+        .filter(i => i.statusId === INSTALLMENT_PENDING)
+        .map(i => ({ dueDate: this.toDateKey(i.dueDate), amount: Number(i.amount) }))
+        .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
+      const overdue = pending.filter(i => i.dueDate !== null && i.dueDate < today);
+      const currentAmount = Number(goal.currentAmount);
+      const targetAmount = Number(goal.targetAmount);
+      const { principal, estimatedYield } = this.estimateSavingsYield(goal);
+      const payoutAmount = goal.payoutAmount === null ? null : Number(goal.payoutAmount);
+
+      return new SavingsOverviewGoalModel(
+        goal.name,
+        goal.progressionTypeId,
+        goal.statusId,
+        goal.institutionId ? institutionNames.get(goal.institutionId) ?? null : null,
+        goal.currencyId,
+        currentAmount,
+        targetAmount,
+        targetAmount > 0 ? Math.round((currentAmount / targetAmount) * 1000) / 10 : 0,
+        this.toDateKey(goal.startDate),
+        this.toDateKey(goal.expectedEndDate),
+        goalInstallments.filter(i => i.statusId === INSTALLMENT_PAID).length,
+        goalInstallments.length,
+        pending[0] ? new SavingsOverviewInstallmentModel(pending[0].dueDate, pending[0].amount) : null,
+        overdue.length,
+        overdue.reduce((sum, i) => sum + i.amount, 0),
+        goal.annualRatePercentage === null ? null : Number(goal.annualRatePercentage),
+        estimatedYield,
+        this.toDateKey(goal.payoutDate),
+        payoutAmount,
+        payoutAmount !== null && principal !== null ? payoutAmount - principal : null,
+        goal.payoutAccountId ? accountNames.get(goal.payoutAccountId) ?? null : null,
+        goal.plannedDestination,
+      );
+    });
+
+    const totals = new Map<number, SavingsOverviewTotalModel>();
+    models.filter(g => SAVINGS_STATUSES_WITH_MONEY.includes(g.statusId)).forEach(g => {
+      const total = totals.get(g.currencyId);
+      totals.set(g.currencyId, new SavingsOverviewTotalModel(g.currencyId, (total?.saved ?? 0) + g.currentAmount, (total?.target ?? 0) + g.targetAmount));
+    });
+    return new SavingsOverviewModel(models, [...totals.values()]);
+  };
+
+  // Cuentas activas con su último saldo y cuántos meses hace que no se actualiza
+  public getAccountsOverview = async (userId: number, today: string): Promise<AccountsOverviewModel> => {
+    const [accounts, institutionNames] = await Promise.all([this.accountAccessService.getAll(userId), this.getInstitutionNames(userId)]);
+    const activeAccounts = accounts.filter(a => a.isActive);
+    const snapshots = await this.balanceSnapshotAccessService.getByAccountIds(activeAccounts.map(a => a.id), null, null);
+    const latestByAccount = this.getLatestByAccount(snapshots);
+    const currentMonth = today.substring(0, 7);
+
+    const models = activeAccounts.map(account => {
+      const latest = latestByAccount.get(account.id);
+      const balanceMonth = latest ? latest.snapshotDate.substring(0, 7) : null;
+      return new AccountOverviewModel(
+        account.name,
+        account.type,
+        institutionNames.get(account.institutionId) ?? null,
+        account.currencyId,
+        latest ? Number(latest.balance) : null,
+        balanceMonth,
+        balanceMonth ? Math.max(0, this.monthsBetween(balanceMonth, currentMonth)) : null,
+      );
+    });
+
+    const totals = new Map<number, number>();
+    models.filter(a => a.balance !== null).forEach(a => totals.set(a.currencyId, (totals.get(a.currencyId) ?? 0) + a.balance!));
+    return new AccountsOverviewModel(
+      currentMonth,
+      models,
+      [...totals.entries()].map(([currencyId, balance]) => new AccountsOverviewTotalModel(currencyId, balance)),
+    );
+  };
+
+  // Resumen de un mes con lo importado de MyMoney. Sin month: el último mes terminado con movimientos
+  // importados. Compara con el mes anterior y con el promedio de hasta 6 meses previos con datos.
+  public getMonthlyCashflow = async (userId: number, today: string, month?: string): Promise<MonthlyCashflowModel> => {
+    const currentMonth = today.substring(0, 7);
+    const lastImportedDate = await this.importedMovementAccessService.getLatestDate(userId, today);
+    const lastImportedMonth = lastImportedDate?.substring(0, 7) ?? null;
+    const target = month
+      ?? (lastImportedMonth && lastImportedMonth < currentMonth ? lastImportedMonth : this.shiftMonthKey(currentMonth, -1));
+
+    const previousMonths = MyMoneyCashflowHelper.lastCompleteMonths(`${target}-01`, HEALTH_IMPORTED_MONTHS);
+    const months = [...previousMonths, target];
+    // Con una semana de margen, como los indicadores, para detectar la plata que solo cambia de lugar
+    const range = MyMoneyCashflowHelper.range(months, 7);
+    const [movements, mappings, rules] = await Promise.all([
+      this.importedMovementAccessService.getBetween(userId, range.from, range.to),
+      this.categoryMappingAccessService.getAll(userId),
+      this.descriptionRuleAccessService.getAll(userId),
+    ]);
+
+    const inputs = this.toCashflowInputs(movements, mappings, rules);
+    const summary = MyMoneyCashflowHelper.summarize(inputs.movements, inputs.categories, inputs.rules, months);
+    const detail = MyMoneyCashflowHelper.monthDetail(inputs.movements, inputs.categories, target);
+    const current = summary.months[summary.months.length - 1];
+    const previous = summary.months[summary.months.length - 2];
+    const averageSource = summary.months.slice(0, -1).filter(m => m.movementCount > 0);
+
+    const mappingById = new Map(mappings.map(m => [m.categoryExternalId, m]));
+    const topCategories = detail.consumptionByCategory.slice(0, MONTHLY_TOP_CATEGORIES).map(c => {
+      const mapping = mappingById.get(c.categoryExternalId);
+      return new MonthlyCashflowCategoryModel(
+        mapping?.categoryName ?? 'Sin categoría',
+        c.amount,
+        mapping?.isEssential ?? false,
+        current.consumption > 0 ? Math.round((c.amount / current.consumption) * 1000) / 10 : 0,
+      );
+    });
+
+    return new MonthlyCashflowModel(
+      target,
+      HEALTH_CURRENCY_ID,
+      MyMoneyCashflowHelper.isMonthFullyImported(movements.map(m => m.date), target, today),
+      lastImportedDate,
+      current.movementCount,
+      this.toCashflowTotals(current),
+      current.consumption - current.essentialExpense,
+      current.movedSavings,
+      Math.max(0, detail.transfersOut - current.savingsContributions - current.movedSavings),
+      topCategories,
+      previous.month,
+      previous.movementCount > 0 ? this.toCashflowTotals(previous) : null,
+      averageSource.map(m => m.month),
+      averageSource.length > 0 ? this.averageCashflowTotals(averageSource) : null,
+    );
+  };
+
+  // Intereses esperados como en el detalle del ahorro del SPA: programado = meta − cuota × cuotas;
+  // plazo fijo y CDA = meta − capital. principal es lo aportado, para comparar con el cobro real.
+  private estimateSavingsYield = (goal: SavingsGoalAccessModel): { principal: number | null; estimatedYield: number | null } => {
+    const base = goal.baseAmount === null ? null : Number(goal.baseAmount);
+    const count = goal.numberOfInstallments;
+    if (!base || !goal.annualRatePercentage) return { principal: null, estimatedYield: null };
+    if (goal.progressionTypeId === ProgressionType.Scheduled && count) {
+      return { principal: base * count, estimatedYield: Number(goal.targetAmount) - base * count };
+    }
+    if (goal.progressionTypeId === ProgressionType.FixedDeposit || goal.progressionTypeId === ProgressionType.CDA) {
+      return { principal: base, estimatedYield: Number(goal.targetAmount) - base };
+    }
+    return { principal: null, estimatedYield: null };
+  };
+
+  // Movimientos, mapeos y patrones de MyMoney en el formato del helper de flujo de caja (#234)
+  private toCashflowInputs = (
+    movements: ImportedMovementAccessModel[],
+    mappings: MyMoneyCategoryMappingAccessModel[],
+    rules: MyMoneyDescriptionRuleAccessModel[],
+  ): { movements: CashflowMovement[]; categories: CashflowCategory[]; rules: CashflowRule[] } => ({
+    movements: movements.map(m => ({ date: m.date, movementType: m.movementType, amount: m.amount, categoryExternalId: m.categoryExternalId, note: m.note })),
+    categories: mappings.map(m => ({
+      categoryExternalId: m.categoryExternalId,
+      kind: m.kind,
+      isEssential: m.isEssential,
+      isExtraordinary: m.isExtraordinary,
+      savingsGoalId: m.target.savingsGoalId,
+    })),
+    rules: rules.map(r => ({ pattern: r.pattern, savingsGoalId: r.target.savingsGoalId })),
+  });
+
+  private toCashflowTotals = (month: CashflowMonth): MonthlyCashflowTotalsModel =>
+    new MonthlyCashflowTotalsModel(
+      month.income, month.extraordinaryIncome, month.consumption, month.refunds, month.netConsumption, month.essentialExpense, month.savingsContributions,
+    );
+
+  private averageCashflowTotals = (months: CashflowMonth[]): MonthlyCashflowTotalsModel => {
+    const average = (pick: (m: CashflowMonth) => number) => Math.round(months.reduce((sum, m) => sum + pick(m), 0) / months.length);
+    return new MonthlyCashflowTotalsModel(
+      average(m => m.income), average(m => m.extraordinaryIncome), average(m => m.consumption), average(m => m.refunds),
+      average(m => m.netConsumption), average(m => m.essentialExpense), average(m => m.savingsContributions),
+    );
+  };
+
+  // 'YYYY-MM' ± meses
+  private shiftMonthKey = (month: string, delta: number): string => {
+    const [year, monthNumber] = month.split('-').map(Number);
+    const date = new Date(Date.UTC(year, monthNumber - 1 + delta, 1));
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  };
+
+  private monthsBetween = (from: string, to: string): number => {
+    const [fromYear, fromMonth] = from.split('-').map(Number);
+    const [toYear, toMonth] = to.split('-').map(Number);
+    return (toYear - fromYear) * 12 + (toMonth - fromMonth);
   };
 
   private toSettingsModel = (s: UserFinancialSettingsAccessModel | null): FinancialSettingsModel =>

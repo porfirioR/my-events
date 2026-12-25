@@ -132,3 +132,39 @@ describe('MyMoneyCashflowHelper', () => {
     expect(summary.monthlyNetIncome).toBe(8_800_000);
   });
 });
+
+describe('MyMoneyCashflowHelper.monthDetail (#300)', () => {
+  it('suma el consumo por categoría (sin descontar reintegros) y las transferencias que salen, solo del mes pedido', () => {
+    const detail = MyMoneyCashflowHelper.monthDetail([
+      movement('2026-10-02', EXPENSE, 300_000, 'outings'),
+      movement('2026-10-10', EXPENSE, 500_000, 'health'),
+      movement('2026-10-20', EXPENSE, 100_000, 'outings'),
+      movement('2026-10-21', EXPENSE, 50_000, 'unmapped'),
+      movement('2026-10-05', EXPENSE, 1_000_000, 'investments'),
+      movement('2026-10-06', EXPENSE, 700_000, 'loans'),
+      movement('2026-10-07', INCOME, 80_000, 'refunds'),
+      movement('2026-10-08', INCOME, 9_000_000, 'salary'),
+      movement('2026-11-01', EXPENSE, 999_000, 'outings'),
+    ], CATEGORIES, '2026-10');
+
+    // Una categoría sin mapeo cuenta como consumo, igual que en summarize
+    expect(detail.consumptionByCategory).toEqual([
+      { categoryExternalId: 'health', amount: 500_000 },
+      { categoryExternalId: 'outings', amount: 400_000 },
+      { categoryExternalId: 'unmapped', amount: 50_000 },
+    ]);
+    expect(detail.transfersOut).toBe(1_700_000);
+  });
+});
+
+describe('MyMoneyCashflowHelper.isMonthFullyImported (#300)', () => {
+  it('un mes terminado está completo si hay movimientos en sus últimos 5 días', () => {
+    expect(MyMoneyCashflowHelper.isMonthFullyImported(['2026-11-03', '2026-11-26'], '2026-11', '2026-12-25')).toBe(true);
+    expect(MyMoneyCashflowHelper.isMonthFullyImported(['2026-11-03', '2026-11-25'], '2026-11', '2026-12-25')).toBe(false);
+    expect(MyMoneyCashflowHelper.isMonthFullyImported(['2026-02-24'], '2026-02', '2026-03-10')).toBe(true);
+  });
+
+  it('el mes en curso nunca está completo', () => {
+    expect(MyMoneyCashflowHelper.isMonthFullyImported(['2026-12-30'], '2026-12', '2026-12-31')).toBe(false);
+  });
+});

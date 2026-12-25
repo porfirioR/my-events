@@ -7,7 +7,10 @@
             <i class="fas fa-piggy-bank mr-2 text-emerald-500"></i>
             {{ 'savingsGoals.title' | translate }}
           </h2>
-          <p class="text-sm text-base-content/60 mt-1">{{ 'savingsGoals.subtitle' | translate }}</p>
+          <p class="text-sm text-base-content/60 mt-1">
+            {{ 'savingsGoals.subtitle' | translate }}
+            <a class="link link-hover link-primary whitespace-nowrap" routerLink="/glossary">{{ 'glossary.menu' | translate }}</a>
+          </p>
         </div>
 
         <div class="page-toolbar flex items-center gap-2 flex-wrap">

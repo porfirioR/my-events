@@ -101,8 +101,8 @@
     "emailVerifiedRedirecting": "Tu correo ha sido verificado. Redirigiendo a Iniciar sesión...",
     "verificationFailed": "Verificación Fallida",
     "sendNewVerificationEmail": "Enviar Nuevo Correo de Verificación",
-    "invalidVerificationLink": "Enlace de verificación inválido. No se proporcionó token.",
-    "invalidOrExpiredToken": "Token de verificación inválido o expirado. Por favor solicita uno nuevo.",
+    "invalidVerificationLink": "Enlace de verificación inválido: le falta el código.",
+    "invalidOrExpiredToken": "Código de verificación inválido o vencido. Pedí uno nuevo.",
     "emailVerifiedSuccessMessage": "¡Correo verificado exitosamente!",
     "sessionExpiredTitle": "Sesión expirada",
     "sessionExpired": "Por seguridad, tu sesión se cerró. Iniciá sesión de nuevo para continuar."
@@ -368,15 +368,15 @@
     "currency": "Moneda",
     "updateBalances": "Actualizar saldos",
     "total": "Patrimonio neto",
-    "liquidToday": "Líquido hoy",
-    "locked": "Bloqueado",
+    "liquidToday": "Disponible hoy",
+    "locked": "Se libera más adelante",
     "debts": "Deudas",
-    "byLiquidity": "Por liquidez",
-    "byInstitution": "Por entidad",
-    "liquidityImmediate": "Inmediata",
-    "liquidityDays": "En días",
-    "liquidityLocked": "Bloqueada",
-    "liquidityReceivable": "Por cobrar",
+    "byLiquidity": "¿Cuándo la podés usar?",
+    "byInstitution": "Por banco o entidad",
+    "liquidityImmediate": "Disponible hoy",
+    "liquidityDays": "En unos días",
+    "liquidityLocked": "Cuando venza",
+    "liquidityReceivable": "Te deben",
     "noInstitution": "Sin entidad",
     "debt": "Deuda",
     "accountsWithoutBalance": "Cuentas activas sin saldo cargado: {{count}}. No suman al patrimonio.",
@@ -386,16 +386,16 @@
     "loadError": "No se pudo calcular el patrimonio.",
     "retry": "Reintentar",
     "filterByLiquidity": "Ver en qué entidades está",
-    "filterHint": "Tocá una liquidez para ver en qué entidades está; tocá una entidad para ver qué tiene.",
+    "filterHint": "Tocá un grupo para ver en qué entidades está; tocá una entidad para ver qué tiene.",
     "clearFilter": "Ver todo",
-    "noneWithLiquidity": "Ninguna entidad tiene montos en esta liquidez.",
+    "noneWithLiquidity": "Ninguna entidad tiene montos en este grupo.",
     "availableFrom": "Se libera {{date}}",
     "noAvailableDate": "Sin fecha estimada",
     "collectUntil": "Se termina de cobrar {{date}}",
     "itemAccount": "Cuenta",
     "itemSavings": "Ahorro",
-    "itemLentLoan": "Préstamo otorgado",
-    "itemBorrowedLoan": "Préstamo"
+    "itemLentLoan": "Plata que prestaste",
+    "itemBorrowedLoan": "Préstamo que pediste"
   },
   "maturities": {
     "title": "Próximos vencimientos",
@@ -619,7 +619,7 @@
     "enterAmountFirst": "Ingresá primero el monto de la operación para repartirlo",
     "paid": "pagó",
     "payerReceives": "Los demás le deben {{amount}} a {{name}}",
-    "paymentInstitution": "Entidad (opcional)",
+    "paymentInstitution": "Banco o entidad (opcional)",
     "paymentInstitutionDesc": "Con qué tarjeta o banco se pagó. Se recuerda para la próxima"
   },
   "inputs": {
@@ -666,7 +666,7 @@
     "goalDeletedSuccess": "Meta de ahorro eliminada exitosamente",
     "deposit": "Depósito",
     "atMaturity": "Al vencimiento",
-    "institution": "Entidad",
+    "institution": "Banco o entidad",
     "allInstitutions": "Todas las entidades",
     "noInstitution": "Sin entidad",
     "institutionTotal": "Ahorrado en {{name}} (según el filtro de estado):",
@@ -763,7 +763,7 @@
     "skipInstallmentTitle": "Omitir Cuota",
     "skipInstallmentMessage": "¿Estás seguro de que querés omitir la cuota #{{number}}?",
     "installmentSkipped": "Cuota omitida",
-    "programmedSavingsSummary": "Resumen de Rendimiento",
+    "programmedSavingsSummary": "Resumen de ganancia (intereses)",
     "nextInstallment": "Próxima Cuota",
     "installmentNumber": "Cuota N°",
     "dueOn": "Vence el",
@@ -799,7 +799,7 @@
     "currency": "Moneda",
     "progressionType": "Tipo de Progresión",
     "selectHowToSave": "Elegí cómo querés ahorrar",
-    "institution": "Entidad",
+    "institution": "Banco o entidad",
     "institutionOptional": "Entidad (opcional)",
     "institutionDesc": "Banco o cooperativa donde está este ahorro",
     "institutionOptionalDesc": "Si indicás dónde está la plata, este ahorro suma a tu patrimonio. Sin entidad se toma como una meta y no suma.",
@@ -850,7 +850,7 @@
     "paymentPeriod1": "Del 1 al 10 (día 1)",
     "paymentPeriod2": "Del 11 al 20 (día 11)",
     "paymentPeriod3": "Del 21 a fin de mes (día 21)",
-    "yieldInfo": "Proyección de Rendimiento",
+    "yieldInfo": "Proyección de ganancia (intereses)",
     "totalDeposited": "Total depositado",
     "yieldAmount": "Ganancia estimada",
     "totalAtEnd": "Total al vencimiento",
@@ -1036,9 +1036,10 @@
     "My Money Import": "My Money · Importar",
     "My Money Categories": "My Money · Categorías",
     "Collaborator Statistics": "Estadísticas del colaborador",
-    "My Money Reconciliation": "My Money · Conciliación",
+    "My Money Reconciliation": "My Money · Revisar pagos",
     "Connect": "Conectar",
-    "Connected apps": "Aplicaciones conectadas"
+    "Connected apps": "Aplicaciones conectadas",
+    "Glossary": "¿Qué significa?"
   },
   "travels": {
     "title": "Viajes",
@@ -1191,7 +1192,7 @@
   "Amounts decrease by a fixed increment": "Las cantidades disminuyen en un incremento fijo",
   "Amounts are shuffled randomly": "Las cantidades se barajan aleatoriamente",
   "No predefined installments, deposit freely": "Sin cuotas predefinidas, deposita libremente",
-  "Fixed monthly deposits with interest yield at maturity": "Depósitos mensuales fijos con rendimiento de interés al vencimiento",
+  "Fixed monthly deposits with interest yield at maturity": "Depósitos mensuales fijos que ganan intereses al vencimiento",
   "Single lump-sum deposit locked for a fixed term with simple interest": "Depósito único a plazo fijo con interés simple al vencimiento",
   "Certificado de Depósito de Ahorro - single lump-sum with higher interest rate at maturity": "Certificado de Depósito de Ahorro - depósito único con tasa de interés más alta al vencimiento",
   "Free deposits and withdrawals at any time, no fixed target or term": "Depósitos y retiros libres en cualquier momento, sin monto ni plazo fijo",
@@ -1218,8 +1219,8 @@
   },
   "resetPassword": {
     "subtitle": "Por favor completá los campos para restablecer tu contraseña",
-    "token": "Token",
-    "tokenPlaceholder": "Token de Verificación",
+    "token": "Código",
+    "tokenPlaceholder": "Código de verificación",
     "newPassword": "Nueva Contraseña",
     "confirmPassword": "Confirmar Nueva Contraseña",
     "resetting": "Restableciendo...",
@@ -1263,7 +1264,7 @@
     "typeOther": "Otro",
     "addNew": "Agregar entidad",
     "newTitle": "Nueva entidad",
-    "name": "Nombre de la entidad",
+    "name": "Nombre del banco o entidad",
     "namePlaceholder": "Ej: Cooperativa Medalla Milagrosa",
     "type": "Tipo de entidad",
     "add": "Agregar",
@@ -1304,8 +1305,8 @@
     "loanCompleted": "Préstamo saldado",
     "entityOtros": "Otros",
     "amortFlat": "Tasa total (interés fijo sobre el capital)",
-    "directionBorrowed": "Recibido",
-    "directionLent": "Otorgado",
+    "directionBorrowed": "Me prestaron",
+    "directionLent": "Yo presté",
     "allDirections": "Todos"
   },
   "paymentSchedule": {
@@ -1342,7 +1343,7 @@
     "completedDate": "Fecha de cancelación",
     "nextInstallment": "Próxima cuota",
     "dueDate": "Vencimiento",
-    "amortizationTable": "Tabla de amortización",
+    "amortizationTable": "Plan de pagos",
     "paymentHistory": "Historial de pagos",
     "total": "Total",
     "capital": "Capital",
@@ -1392,11 +1393,11 @@
     "descriptionOptional": "Descripción (opcional)",
     "descriptionPlaceholder": "Notas adicionales sobre el préstamo...",
     "currency": "Moneda",
-    "lenderEntity": "Entidad prestamista",
+    "lenderEntity": "Banco o entidad que te prestó",
     "lenderCustomName": "Nombre del prestamista",
     "lenderCustomNameExample": "Ej: Juan, Mi empresa, etc.",
     "loanType": "Tipo de préstamo",
-    "amortizationType": "Tipo de amortización",
+    "amortizationType": "Cómo se calculan las cuotas",
     "amortFrenchDesc": "Cuota fija mensual (más común)",
     "amortSimpleDesc": "Interés simple sobre el capital",
     "principalAmount": "Monto prestado",
@@ -1433,7 +1434,7 @@
     "direction": "¿Quién presta?",
     "directionBorrowedDesc": "Te prestaron plata: los pagos salen de tu bolsillo",
     "directionLentDesc": "Prestaste plata a alguien: los pagos son cobros",
-    "lentEntity": "Entidad / medio",
+    "lentEntity": "Banco, entidad o medio",
     "debtorName": "Nombre del deudor",
     "debtorNameExample": "Ej: Juan Pérez",
     "principalAmountLentDesc": "Monto que prestás (sin intereses)",
@@ -1459,7 +1460,7 @@
     "name": "Nombre",
     "nameExample": "Ej: Itaú caja de ahorro",
     "type": "Tipo de cuenta",
-    "institution": "Entidad",
+    "institution": "Banco o entidad",
     "currency": "Moneda",
     "notes": "Notas (opcional)",
     "notesPlaceholder": "Ej: cuenta sueldo",
@@ -1493,7 +1494,7 @@
     "cushion": {
       "title": "Meses de colchón",
       "summary": "Si dejás de cobrar, lo que tenés disponible cubre {{value}} meses de gasto esencial.",
-      "available": "Disponible ya (líquido inmediato)",
+      "available": "Disponible hoy",
       "expense": "Gasto esencial por mes",
       "goal": "Meta: {{green}} meses o más"
     },
@@ -1505,7 +1506,7 @@
       "goal": "Meta: {{green}} % o más"
     },
     "debt": {
-      "title": "% de cuotas",
+      "title": "Parte de tu ingreso que va a cuotas",
       "summary": "De lo que ganás por mes, el {{value}} % se va en cuotas de préstamos.",
       "installments": "Cuotas de préstamos del mes",
       "goal": "Meta: {{green}} % o menos"
@@ -1545,10 +1546,10 @@
     "stepUpload": "Subí el archivo",
     "stepReview": "Revisá las categorías",
     "stepImport": "Importá",
-    "stepReconcile": "Conciliá las cuotas",
+    "stepReconcile": "Confirmá las cuotas pagadas",
     "tabImport": "Importar",
     "tabCategories": "Categorías",
-    "tabReconciliation": "Conciliación",
+    "tabReconciliation": "Revisar pagos",
     "pendingBadge": "{{count}} categorías a revisar",
     "pendingAlert": "Hay {{count}} categorías sin revisar: usan la clasificación por defecto hasta que las confirmes.",
     "reviewCategories": "Revisar categorías"
@@ -1557,13 +1558,13 @@
     "previousMonth": "Mes anterior",
     "nextMonth": "Mes siguiente",
     "markAsPaid": "Marcar como pagadas en my-events las cuotas pagadas solo en My Money",
-    "reconcileAll": "Conciliar todo ({{count}})",
-    "reconcile": "Conciliar",
+    "reconcileAll": "Confirmar todo ({{count}})",
+    "reconcile": "Confirmar",
     "undo": "Deshacer",
-    "hint": "Cada transferencia de My Money a un ahorro o préstamo se cruza con su cuota: por el número de la descripción (\"Aho3 4/12\" → cuota 4) o, sin número, por fecha y monto. Deshacer una conciliación no borra el pago.",
-    "applyResult": "{{reconciled}} conciliadas, {{paid}} cuotas marcadas como pagadas.",
-    "applyFailed": "{{count}} no se pudieron conciliar:",
-    "loadError": "No se pudo cargar la conciliación.",
+    "hint": "Cada transferencia de My Money a un ahorro o préstamo se cruza con su cuota: por el número de la descripción (\"Aho3 4/12\" → cuota 4) o, sin número, por fecha y monto. Deshacer una confirmación no borra el pago.",
+    "applyResult": "{{reconciled}} confirmadas, {{paid}} cuotas marcadas como pagadas.",
+    "applyFailed": "{{count}} no se pudieron confirmar:",
+    "loadError": "No se pudieron cargar los pagos a revisar.",
     "rowsTitle": "Transferencias de My Money del mes",
     "noRows": "No hay transferencias a ahorros o préstamos este mes. ¿Importaste este mes?",
     "installment": "Cuota {{number}}",
@@ -1577,8 +1578,8 @@
     "pendingInBothHint": "Cuotas que vencen este mes y no están pagadas en ningún lado.",
     "noDifferences": "Sin diferencias.",
     "status": {
-      "reconciled": "Conciliado",
-      "matched": "Para conciliar",
+      "reconciled": "Confirmado",
+      "matched": "Para confirmar",
       "paidOnlyInMyMoney": "Pagado solo en My Money",
       "unmatched": "Sin cuota",
       "noInstallments": "Sin cuotas (aporte libre)"
@@ -1586,16 +1587,16 @@
     "payoutsTitle": "Retiros de ahorros",
     "payoutsHint": "Cada retiro de My Money se cruza con el cobro del ahorro en my-events: mismo monto y hasta 3 días de diferencia.",
     "paidOut": "cobrado el {{date}} por {{amount}}",
-    "payoutDiffers": "El cobro en my-events no coincide en monto o fecha. Revisalo antes de conciliar.",
-    "partialHint": "Retiro parcial (o el ahorro ya se concilió con otro retiro): solo informativo.",
+    "payoutDiffers": "El cobro en my-events no coincide en monto o fecha. Revisalo antes de confirmar.",
+    "partialHint": "Retiro parcial (o el ahorro ya se confirmó con otro retiro): solo informativo.",
     "registerPayout": "Registrar cobro",
     "registerPayoutTitle": "Registrar cobro",
-    "registerPayoutMessage": "Se registra el cobro de \"{{goal}}\" por {{amount}} el {{date}} y se concilia con el retiro. El ahorro pasa a cobrado y sus cuotas pendientes se saltean.",
+    "registerPayoutMessage": "Se registra el cobro de \"{{goal}}\" por {{amount}} el {{date}} y se confirma con el retiro. El ahorro pasa a cobrado y sus cuotas pendientes se saltean.",
     "noPayouts": "No hay retiros de ahorros este mes.",
     "payoutsWithoutWithdrawal": "Cobrados en my-events sin retiro en My Money",
     "payoutStatus": {
-      "reconciled": "Conciliado",
-      "matched": "Para conciliar",
+      "reconciled": "Confirmado",
+      "matched": "Para confirmar",
       "differs": "Con diferencias",
       "notPaidOut": "Cobrado solo en My Money",
       "partial": "Retiro parcial"
@@ -1707,10 +1708,10 @@
       "refund": "Reembolsos",
       "unclassified": "Sin clasificar (categorías a revisar)",
       "rematched": "Recreados en My Money",
-      "skippedYields": "Rendimientos (no se guardan)",
+      "skippedYields": "Ganancias por intereses (no se guardan)",
       "savingDeposit": "Ahorros: aportes (ya incluidos en transferencias)",
       "savingWithdrawal": "Ahorros: retiros (ya incluidos en transferencias)",
-      "savingYield": "Ahorros: rendimientos (no se guardan)"
+      "savingYield": "Ahorros: ganancias por intereses (no se guardan)"
     },
     "rejectedTitle": "El archivo no se puede importar",
     "rejectedDescription": "Se encontraron estos problemas en {{file}}:",
@@ -1745,7 +1746,7 @@
       "invalidType": "Tipo {{value}} inválido: se espera income, expense o saving.",
       "invalidBoolean": "Valor {{value}} inválido: se espera true o false.",
       "invalidText": "Valor {{value}} inválido: se espera un texto.",
-      "invalidAmount": "Monto {{value}} inválido: tiene que ser un número entero mayor a cero (solo un rendimiento puede ser cero o negativo).",
+      "invalidAmount": "Monto {{value}} inválido: tiene que ser un número entero mayor a cero (solo una ganancia por intereses puede ser cero o negativa).",
       "invalidTotal": "Monto total {{value}} inválido: tiene que ser un número mayor o igual a cero.",
       "dateOutOfRange": "La fecha {{value}} está fuera del rango del archivo ({{from}} – {{to}}).",
       "duplicateId": "El id {{value}} está repetido.",
@@ -1759,16 +1760,16 @@
     "savings": "Ahorros",
     "savingDeposit": "Aportes a ahorros",
     "savingWithdrawal": "Retiros de ahorros",
-    "savingYield": "Rendimientos",
+    "savingYield": "Ganancias (intereses)",
     "savingYieldHint": "No se importan: quedan en el ahorro y llegan con el retiro.",
     "savingNet": "Ahorro neto",
     "plan": {
       "title": "Al importar este archivo",
       "hint": "Comparado con lo que ya está importado. Todavía no se guardó nada.",
-      "reconciledToDelete": "{{count}} movimientos conciliados ya no están en My Money: se van a borrar y se pierde su conciliación (el pago en my-events queda).",
+      "reconciledToDelete": "{{count}} movimientos confirmados ya no están en My Money: se van a borrar y se pierde su confirmación (el pago en my-events queda).",
       "savingsToLoan": "{{count}} movimientos de ahorro tienen un patrón de descripción que apunta a un préstamo. Revisá el patrón:",
       "rematches": "{{count}} movimientos recreados en My Money con otro id: se reconocen y se conservan",
-      "keepsReconciliation": "conserva la conciliación",
+      "keepsReconciliation": "conserva la confirmación",
       "newCategories": "{{count}} categorías nuevas se agregan al mapeo",
       "type": "Tipo",
       "origin": "Mapeo",
@@ -1857,7 +1858,7 @@
     "title": "Conectar con my-events",
     "subtitle": "{{client}} quiere acceder a tu cuenta de my-events.",
     "permissionsTitle": "Va a poder:",
-    "permissionRead": "Ver tu patrimonio, cuentas, ahorros, vencimientos, préstamos e indicadores.",
+    "permissionRead": "Ver tu patrimonio, cuentas, ahorros, vencimientos, préstamos, indicadores, gastos por categoría y saldos con colaboradores.",
     "readOnly": "Solo lectura: no puede crear, cambiar ni borrar nada.",
     "returnTo": "Al permitir volvés a {{host}}.",
     "allow": "Permitir",
@@ -1890,5 +1891,90 @@
     "mcpUrlHint": "Copiala y pegala en Claude.",
     "copy": "Copiar",
     "copied": "Copiado"
+  },
+  "glossary": {
+    "title": "¿Qué significa?",
+    "subtitle": "Las palabras de la app explicadas en una línea, con un ejemplo.",
+    "example": "Ejemplo",
+    "search": "Buscar una palabra",
+    "menu": "¿Qué significa?",
+    "terms": {
+      "netWorth": {
+        "term": "Patrimonio neto",
+        "definition": "Todo lo que tenés menos todo lo que debés.",
+        "example": "Tenés ₲ 30.000.000 entre cuentas y ahorros y debés ₲ 8.000.000: tu patrimonio neto es ₲ 22.000.000."
+      },
+      "availability": {
+        "term": "¿Cuándo la podés usar?",
+        "definition": "Agrupa tu plata según cuándo la podés usar: hoy, en unos días, cuando venza un ahorro, o cuando te paguen lo que te deben.",
+        "example": "La caja de ahorro está disponible hoy; un CDA que vence en marzo recién se puede usar en marzo."
+      },
+      "cushion": {
+        "term": "Meses de colchón",
+        "definition": "Cuántos meses podrías cubrir tus gastos esenciales con la plata disponible hoy, si dejaras de cobrar.",
+        "example": "Tenés ₲ 12.000.000 disponibles y tus gastos esenciales son ₲ 4.000.000 por mes: 3 meses de colchón."
+      },
+      "savingsRate": {
+        "term": "% de ahorro",
+        "definition": "La parte de lo que ganás por mes que separás para tus ahorros.",
+        "example": "Ganás ₲ 10.000.000 y aportás ₲ 1.500.000 a tus ahorros: ahorrás el 15 %."
+      },
+      "debtRate": {
+        "term": "Parte de tu ingreso que va a cuotas",
+        "definition": "La parte de lo que ganás por mes que se va en cuotas de préstamos y tarjetas.",
+        "example": "Ganás ₲ 10.000.000 y pagás ₲ 2.500.000 en cuotas: el 25 % de tu ingreso va a cuotas."
+      },
+      "spendingVsTransfer": {
+        "term": "Gasto vs. transferencia",
+        "definition": "Un gasto es plata que se va (súper, nafta, servicios). Una transferencia solo la mueve entre tus cuentas o a tus ahorros: no es gasto.",
+        "example": "Pasar ₲ 1.000.000 de la cuenta sueldo a un ahorro es una transferencia; pagar ₲ 300.000 en el súper es un gasto."
+      },
+      "rotatingSavings": {
+        "term": "Rueda",
+        "definition": "Ahorro en grupo: todos pagan una cuota fija por mes y cada mes a uno le toca cobrar el total (por sorteo o por turno). No da intereses.",
+        "example": "10 personas ponen ₲ 500.000 por mes: cada mes alguien cobra ₲ 5.000.000."
+      },
+      "cda": {
+        "term": "CDA",
+        "definition": "Certificado de Depósito de Ahorro: dejás una plata fija en el banco por un plazo y al vencer te devuelven lo que pusiste más los intereses. Antes de que venza no la podés usar.",
+        "example": "Ponés ₲ 20.000.000 a 1 año al 8 %: al vencer cobrás unos ₲ 21.600.000."
+      },
+      "mutualFund": {
+        "term": "Fondo mutuo",
+        "definition": "Un fondo donde ponés y sacás plata cuando querés; lo que ganás cambia día a día según cómo le va al fondo.",
+        "example": "Ponés ₲ 5.000.000 y a los 6 meses vale ₲ 5.200.000: ganaste ₲ 200.000."
+      },
+      "earnings": {
+        "term": "Ganancia (intereses)",
+        "definition": "Lo que te paga el banco o la inversión además de la plata que pusiste.",
+        "example": "Ahorrás ₲ 12.000.000 y cobrás ₲ 12.900.000: la ganancia es ₲ 900.000."
+      },
+      "paymentPlan": {
+        "term": "Plan de pagos",
+        "definition": "La lista de cuotas de un préstamo con su fecha y cuánto de cada cuota es interés y cuánto es deuda. También se llama tabla de amortización.",
+        "example": "Un préstamo de ₲ 12.000.000 en 12 cuotas: al principio cada cuota tiene más interés y al final más deuda."
+      },
+      "annualRate": {
+        "term": "Tasa anual",
+        "definition": "El porcentaje de interés por año que cobra un préstamo o paga un ahorro.",
+        "example": "Un préstamo de ₲ 10.000.000 al 20 % anual cuesta unos ₲ 2.000.000 de interés por año."
+      },
+      "reviewPayments": {
+        "term": "Revisar pagos",
+        "definition": "Cruza las transferencias que importaste de My Money con las cuotas de tus ahorros y préstamos, para marcarlas como pagadas sin cargarlas a mano.",
+        "example": "La transferencia \"Aho3 4/12\" de ₲ 500.000 se confirma como la cuota 4 de tu ahorro 3."
+      },
+      "owedToYou": {
+        "term": "Te deben",
+        "definition": "Plata que prestaste y todavía te tienen que devolver. Suma a tu patrimonio.",
+        "example": "Le prestaste ₲ 2.000.000 a un amigo y ya te devolvió ₲ 500.000: te deben ₲ 1.500.000."
+      },
+      "debts": {
+        "term": "Deudas",
+        "definition": "Lo que todavía te falta pagar de tus préstamos y tarjetas (no el total original).",
+        "example": "Pediste ₲ 10.000.000 y ya pagaste ₲ 4.000.000: tu deuda es ₲ 6.000.000."
+      }
+    },
+    "noResults": "No encontramos esa palabra."
   }
 }

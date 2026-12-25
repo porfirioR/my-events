@@ -1,0 +1,9 @@
+<span class="tooltip tooltip-{{ position() }} inline-flex align-middle font-normal normal-case"
+  [class.tooltip-open]="isOpen()" [attr.data-tip]="text() | translate">
+  <button type="button"
+    class="inline-grid place-items-center w-4 h-4 rounded-full text-base-content/40 hover:text-primary focus-visible:text-primary focus-visible:outline-2 focus-visible:outline-primary cursor-help"
+    [attr.aria-label]="text() | translate" [attr.aria-expanded]="isOpen()"
+    (click)="toggle($event)" (blur)="close()" (keydown.escape)="close()">
+    <i class="fas fa-circle-info text-xs" aria-hidden="true"></i>
+  </button>
+</span>

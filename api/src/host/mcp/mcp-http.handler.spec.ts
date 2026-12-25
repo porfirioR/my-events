@@ -1,25 +1,43 @@
 import { McpManagerService } from '../../manager/services/mcp-manager.service';
 import { OAuthManagerService } from '../../manager/services/oauth-manager.service';
 import { OAuthError } from '../../manager/models/oauth';
+import { Logger } from '@nestjs/common';
 import { McpHttpHandler } from './mcp-http.handler';
+import { MCP_RATE_LIMITS, McpRateLimiter } from './mcp-rate-limiter';
 
 const ORIGIN = 'https://mcp.example.net';
 const USER = { id: 10, email: 'ana@test.com', grantId: 5 };
+const OTHER_USER = { id: 20, email: 'beto@test.com', grantId: 6 };
+
+// La caché de Nest en memoria, sin vencimiento: alcanza para contar pedidos dentro de una ventana
+const memoryCache = () => {
+  const values = new Map<string, unknown>();
+  return { get: async <T>(key: string) => values.get(key) as T | undefined, set: async (key: string, value: unknown) => { values.set(key, value); } };
+};
 
 describe('McpHttpHandler', () => {
   const managerService = {
     handle: jest.fn(async () => Response.json({ ok: true })),
   } as unknown as McpManagerService;
   const oauthService = {
-    authenticate: jest.fn(async (header: string | null) => (header === 'Bearer valido' ? USER : null)),
+    authenticate: jest.fn(async (header: string | null) => (header === 'Bearer valido' ? USER : header === 'Bearer otro' ? OTHER_USER : null)),
     register: jest.fn(async () => ({ client_id: 'c1' })),
     authorize: jest.fn(async () => 'https://spa.example.com/oauth/consent?client_id=c1'),
     token: jest.fn(async () => ({ access_token: 'a', refresh_token: 'r' })),
     revoke: jest.fn(async () => undefined),
   } as unknown as OAuthManagerService;
-  const handler = new McpHttpHandler(managerService, oauthService);
+  let handler: McpHttpHandler;
+  let logs: string[];
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    handler = new McpHttpHandler(managerService, oauthService, new McpRateLimiter(memoryCache() as never));
+    logs = [];
+    jest.spyOn(Logger.prototype, 'log').mockImplementation((message: string) => { logs.push(message); });
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation((message: string) => { logs.push(message); });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
 
   const request = (path: string, init: RequestInit = {}) => new Request(`${ORIGIN}${path}`, init);
 
@@ -119,6 +137,56 @@ describe('McpHttpHandler', () => {
     expect(response.status).toBe(200);
     expect(oauthService.authenticate).toHaveBeenCalledWith('Bearer valido', ORIGIN);
     expect(managerService.handle).toHaveBeenCalledWith({ id: 10, email: 'ana@test.com' }, req, body);
+  });
+
+  // ==================== Límites y logs (#292) ====================
+
+  const mcpCall = (auth = 'Bearer valido', tool = 'get_net_worth') =>
+    handler.handle(
+      request('/api/mcp', { method: 'POST', headers: { authorization: auth } }),
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: { month: '2026-11' } } },
+    );
+
+  it('pasado el límite por usuario responde 429 con Retry-After, sin llegar al servidor MCP ni frenar a otro usuario', async () => {
+    for (let i = 0; i < MCP_RATE_LIMITS.mcp.max; i++) expect((await mcpCall()).status).toBe(200);
+
+    const limited = await mcpCall();
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect((await limited.json()).error).toBe('rate_limited');
+    expect(managerService.handle).toHaveBeenCalledTimes(MCP_RATE_LIMITS.mcp.max);
+
+    expect((await mcpCall('Bearer otro')).status).toBe(200);
+  });
+
+  it('limita /token por client_id', async () => {
+    const token = (clientId: string) =>
+      handler.handle(request('/api/oauth/token', { method: 'POST', body: `grant_type=refresh_token&refresh_token=r&client_id=${clientId}` }));
+    for (let i = 0; i < MCP_RATE_LIMITS.token.max; i++) await token('c1');
+
+    expect((await token('c1')).status).toBe(429);
+    expect((await token('c2')).status).toBe(200);
+  });
+
+  it('limita /register por IP', async () => {
+    const register = (ip: string) => handler.handle(request('/api/oauth/register', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': `${ip}, 10.0.0.1` }, body: '{}',
+    }));
+    for (let i = 0; i < MCP_RATE_LIMITS.register.max; i++) await register('1.1.1.1');
+
+    expect((await register('1.1.1.1')).status).toBe(429);
+    expect((await register('2.2.2.2')).status).toBe(201);
+  });
+
+  it('loguea cada llamada con usuario, tool, duración y resultado, sin argumentos ni montos', async () => {
+    (managerService.handle as jest.Mock).mockResolvedValueOnce(Response.json({ jsonrpc: '2.0', id: 1, result: { structuredContent: { total: 1500000 } } }));
+    await mcpCall();
+    (managerService.handle as jest.Mock).mockResolvedValueOnce(Response.json({ jsonrpc: '2.0', id: 1, result: { isError: true } }));
+    await mcpCall('Bearer valido', 'get_debts');
+
+    expect(logs[0]).toMatch(/^MCP call: user 10, tools \[get_net_worth\], \d+ ms, ok$/);
+    expect(logs[1]).toMatch(/tools \[get_debts\].*tool_error$/);
+    expect(logs.join(' ')).not.toMatch(/1500000|2026-11|ana@test.com/);
   });
 
   it.each(['/', '/api/dashboard/summary', '/api/mcpx', '/.well-known/otra', '/api/oauth/consent'])('responde 404 en %s', async path => {
