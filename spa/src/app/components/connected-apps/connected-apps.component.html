@@ -1,0 +1,115 @@
+<section>
+  <article class="max-w-3xl mx-auto bg-base-100 rounded-xl shadow-lg p-6 border-indigo-500 ring-indigo-500 ring-1">
+    <header class="mb-6">
+      <div class="flex items-center justify-between">
+        <button type="button" class="btn btn-sm btn-ghost btn-circle" [routerLink]="['/']" [attr.aria-label]="'common.cancel' | translate">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i>
+        </button>
+        <h1 class="text-xl font-bold leading-tight tracking-tight text-base-content md:text-2xl">
+          {{ 'connectedApps.title' | translate }}
+        </h1>
+        <span class="w-8" aria-hidden="true"></span>
+      </div>
+      <p class="text-sm text-base-content/60 mt-3">{{ 'connectedApps.subtitle' | translate }}</p>
+    </header>
+
+    @if (loadError()) {
+      <div role="alert" class="alert alert-error alert-soft">
+        <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+        <span>{{ 'connectedApps.loadError' | translate }}</span>
+        <button type="button" class="btn btn-sm btn-outline btn-primary" (click)="load()">{{ 'netWorth.retry' | translate }}</button>
+      </div>
+    } @else if (connections(); as connections) {
+      @if (connections.length) {
+        <ul class="space-y-3">
+          @for (connection of connections; track connection.id) {
+            <li class="rounded-xl border border-base-300/60 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div class="flex items-start gap-3 flex-1 min-w-0">
+                <span class="w-10 h-10 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                  <i class="fas {{ appIcon(connection) }}" aria-hidden="true"></i>
+                </span>
+                <div class="min-w-0">
+                  <p class="font-semibold text-base-content">{{ appLabel(connection) | translate }}</p>
+                  <p class="text-xs text-base-content/60 truncate">{{ connection.clientName }} · {{ connection.redirectHost }}</p>
+                  <p class="text-sm text-base-content/70 mt-1">
+                    {{ 'connectedApps.connectedOn' | translate: { date: connectedOn(connection) } }}
+                    @if (lastUsed(connection); as lastUsed) {
+                      · {{ 'connectedApps.lastUsed' | translate: { when: lastUsed } }}
+                    }
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline btn-error self-end sm:self-center"
+                [disabled]="revokingId() !== null"
+                (click)="askRevoke(connection)">
+                @if (revokingId() === connection.id) {
+                  <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+                } @else {
+                  <i class="fas fa-link-slash" aria-hidden="true"></i>
+                }
+                {{ 'connectedApps.revoke' | translate }}
+              </button>
+            </li>
+          }
+        </ul>
+        <p class="text-xs text-base-content/60 mt-4">{{ 'connectedApps.duplicatesHint' | translate }}</p>
+      } @else {
+        <div class="text-center py-6">
+          <i class="fas fa-plug text-3xl text-base-content/40 mb-3" aria-hidden="true"></i>
+          <p class="font-semibold text-base-content">{{ 'connectedApps.emptyTitle' | translate }}</p>
+          <p class="text-sm text-base-content/60 mt-1">{{ 'connectedApps.emptyMessage' | translate }}</p>
+        </div>
+      }
+
+      <section class="rounded-lg bg-base-200 p-4 mt-6 space-y-2">
+        <h2 class="font-semibold text-base-content">{{ 'connectedApps.howToTitle' | translate }}</h2>
+        <ol class="list-decimal list-inside text-sm text-base-content space-y-1">
+          <li>{{ 'connectedApps.howToStep1' | translate }}</li>
+          <li>{{ 'connectedApps.howToStep2' | translate }}</li>
+          <li>{{ 'connectedApps.howToStep3' | translate }}</li>
+        </ol>
+        @if (mcpUrl) {
+          <!-- Alineación del botón con el input de app-text: arriba va una copia invisible de su etiqueta (mismas
+               clases, dentro de un bloque como el fieldset), así baja exactamente lo mismo; y toma la misma altura
+               que el input (border + py-2 + línea de text-sm = 38px) -->
+          <div class="flex flex-col sm:flex-row sm:items-start gap-2 pt-2">
+            <div class="flex-1 min-w-0">
+              <app-text
+                [formControl]="mcpUrlControl"
+                type="text"
+                id="mcpUrl"
+                name="mcpUrl"
+                [readonly]="true"
+                [label]="'connectedApps.mcpUrl' | translate"
+                [description]="'connectedApps.mcpUrlHint' | translate"
+              />
+            </div>
+            <div class="self-end sm:self-start">
+              <div class="hidden sm:block invisible" aria-hidden="true">
+                <span class="label justify-start p-0 pb-2">
+                  <span class="label-text font-medium text-sm">{{ 'connectedApps.mcpUrl' | translate }}</span>
+                </span>
+              </div>
+              <button type="button" class="btn btn-primary h-auto min-h-0 py-2 text-sm leading-5 w-28" (click)="copyMcpUrl()">
+                <i class="fas" [class.fa-check]="copied()" [class.fa-copy]="!copied()" aria-hidden="true"></i>
+                {{ (copied() ? 'connectedApps.copied' : 'connectedApps.copy') | translate }}
+              </button>
+            </div>
+          </div>
+        }
+        <p class="flex gap-2 text-xs text-base-content/70 pt-1">
+          <i class="fas fa-lock mt-0.5" aria-hidden="true"></i>
+          <span>{{ 'oauthConsent.readOnly' | translate }}</span>
+        </p>
+      </section>
+    } @else {
+      <div class="flex justify-center py-6">
+        <span class="loading loading-dots loading-md" [attr.aria-label]="'oauthConsent.loading' | translate"></span>
+      </div>
+    }
+  </article>
+</section>
+
+<app-confirm-dialog (confirmed)="onConfirmResult($event)" />

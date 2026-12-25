@@ -29,6 +29,8 @@ export class TextComponent implements ControlValueAccessor {
   @Input({required: true}) name: string = ''
   @Input() autocomplete: AutocompleteType = 'off'
   @Input() disabled: boolean = false
+  // Se puede seleccionar y copiar pero no editar (ej. la dirección del conector de Claude)
+  @Input() readonly: boolean = false
   // Solo para type='number': false para cantidades enteras (cuotas, porcentajes enteros)
   @Input() allowDecimals: boolean = true
   // Texto fijo a la derecha del input (ej. '%')

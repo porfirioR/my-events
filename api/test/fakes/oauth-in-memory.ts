@@ -5,6 +5,7 @@ import {
   IOAuthGrantAccessService,
   OAuthAuthorizationCodeAccessModel,
   OAuthClientAccessModel,
+  OAuthConnectionAccessModel,
   OAuthGrantAccessModel,
   OAuthRefreshTokenAccessModel,
 } from '../../src/access/contract/oauth';
@@ -49,6 +50,14 @@ export class OAuthInMemoryStore {
       const grant = this.grants.find(g => g.id === id);
       return grant ? this.grantModel(grant) : null;
     },
+    getActiveByUserId: async userId =>
+      this.grants
+        .filter(g => g.userId === userId && !g.revokedAt)
+        .sort((a, b) => (b.lastUsedAt?.getTime() ?? 0) - (a.lastUsedAt?.getTime() ?? 0))
+        .map(g => {
+          const client = this.clients.find(c => c.id === g.clientId);
+          return new OAuthConnectionAccessModel(g.id, client?.clientName ?? '', client?.redirectUris ?? [], g.lastUsedAt, g.dateCreated);
+        }),
     touch: async id => {
       const grant = this.grants.find(g => g.id === id);
       if (grant) grant.lastUsedAt = new Date();

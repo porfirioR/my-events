@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -21,7 +21,7 @@ import {
   OAuthAuthorizeParams,
   OAuthHelper,
 } from '../../utility/helpers/oauth.helper';
-import { OAuthAccessTokenUser, OAuthClientRegistrationModel, OAuthConsentModel, OAuthError, OAuthTokenModel } from '../models/oauth';
+import { OAuthAccessTokenUser, OAuthClientRegistrationModel, OAuthConnectionModel, OAuthConsentModel, OAuthError, OAuthTokenModel } from '../models/oauth';
 import { UserManagerService } from './user-manager.service';
 
 // Último uso de una conexión: se actualiza como mucho cada 10 minutos para no escribir en cada llamada
@@ -158,7 +158,40 @@ export class OAuthManagerService {
     return { id: userId, email: payload.email, grantId: grant.id };
   };
 
+  // ==================== APLICACIONES CONECTADAS (#291) ====================
+
+  // Conexiones que todavía pueden usarse: sin revocar y con un refresh token que no venció. Cada renovación
+  // actualiza lastusedat y emite un refresh de 30 días, así que si el último uso es más viejo que eso la
+  // conexión ya no sirve (pasa con los "Authenticate" repetidos de Claude Code) y no se muestra.
+  public getConnections = async (userId: number): Promise<OAuthConnectionModel[]> => {
+    const minLastUse = Date.now() - OAUTH_REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
+    const connections = await this.grantAccessService.getActiveByUserId(userId);
+    return connections
+      .filter(c => (c.lastUsedAt ?? c.dateCreated).getTime() >= minLastUse)
+      .map(c => new OAuthConnectionModel(c.id, c.clientName, this.redirectHost(c.redirectUris), c.dateCreated, c.lastUsedAt));
+  };
+
+  // Revocar corta el acceso al instante: authenticate y refresh comprueban revokedat en cada pedido.
+  // Una conexión de otro usuario responde igual que una que no existe, para no revelar ids ajenos.
+  public revokeConnection = async (userId: number, grantId: number): Promise<void> => {
+    const grant = await this.grantAccessService.getById(grantId);
+    if (!grant || grant.userId !== userId || grant.revokedAt) {
+      throw new NotFoundException('connectedApps.notFound');
+    }
+    await this.grantAccessService.revoke(grant.id);
+    this.logger.log(`OAuth connection revoked by user ${userId}: grant ${grant.id}`);
+  };
+
   // ==================== PRIVADOS ====================
+
+  // Primer redirect_uri del cliente → su host sin puerto (Claude Code usa un puerto distinto cada vez)
+  private redirectHost = (redirectUris: string[]): string => {
+    try {
+      return redirectUris.length ? new URL(redirectUris[0]).hostname : '';
+    } catch {
+      return '';
+    }
+  };
 
   private validateAuthorizeRequest = async (query: URLSearchParams): Promise<{ client: OAuthClientAccessModel; params: OAuthAuthorizeParams }> => {
     const parsed = OAuthHelper.parseAuthorizeParams(query);

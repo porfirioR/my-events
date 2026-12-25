@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OAuthInMemoryStore } from '../../../test/fakes/oauth-in-memory';
@@ -251,6 +251,63 @@ describe('OAuthManagerService', () => {
       expect(await manager.authenticate(`Bearer ${tokens.access_token}`, 'https://other.example.com')).toBeNull();
       expect(await manager.authenticate(tokens.access_token, ORIGIN)).toBeNull();
       expect(await manager.authenticate(undefined, ORIGIN)).toBeNull();
+    });
+  });
+
+  describe('connected apps', () => {
+    const CLAUDE_CODE_REDIRECT = 'http://localhost:33418/callback';
+
+    it('lists the active connections of the user, most recently used first, with the redirect host', async () => {
+      const web = await register();
+      const code = (await manager.register({ client_name: 'Claude Code', redirect_uris: [CLAUDE_CODE_REDIRECT] })).client_id;
+      await exchange(web, await approve(web));
+      await manager.decideConsent(10, authorizeQuery(code, { redirect_uri: CLAUDE_CODE_REDIRECT }), true);
+      store.grants.push({ id: 900, userId: 10, clientId: store.clients[1].id, lastUsedAt: new Date(Date.now() + 1000), revokedAt: null, dateCreated: new Date() });
+
+      const connections = await manager.getConnections(10);
+
+      expect(connections.map(c => [c.id, c.clientName, c.redirectHost])).toEqual([
+        [900, 'Claude Code', 'localhost'],
+        [store.grants[0].id, 'Claude', 'claude.ai'],
+      ]);
+    });
+
+    it('hides revoked connections, connections of other users and connections whose refresh token already expired', async () => {
+      const clientId = await register();
+      await exchange(clientId, await approve(clientId, 10));
+      await exchange(clientId, await approve(clientId, 20));
+      const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+      store.grants.push({ id: 901, userId: 10, clientId: store.clients[0].id, lastUsedAt: old, revokedAt: null, dateCreated: old });
+      store.grants.push({ id: 902, userId: 10, clientId: store.clients[0].id, lastUsedAt: new Date(), revokedAt: new Date(), dateCreated: new Date() });
+
+      expect((await manager.getConnections(10)).map(c => c.id)).toEqual([store.grants[0].id]);
+    });
+
+    it('revoking a connection cuts its MCP access and its refresh at once, without touching the others', async () => {
+      const clientId = await register();
+      const first = await exchange(clientId, await approve(clientId));
+      const second = await exchange(clientId, await approve(clientId));
+      const [firstGrant, secondGrant] = store.grants;
+
+      await manager.revokeConnection(10, firstGrant.id);
+
+      expect(await manager.authenticate(`Bearer ${first.access_token}`, ORIGIN)).toBeNull();
+      await expectOAuthError(refresh(clientId, first.refresh_token), 'invalid_grant');
+      expect(await manager.authenticate(`Bearer ${second.access_token}`, ORIGIN)).toMatchObject({ id: 10, grantId: secondGrant.id });
+      expect((await manager.getConnections(10)).map(c => c.id)).toEqual([secondGrant.id]);
+    });
+
+    it('a user cannot revoke a connection of another user, nor one that does not exist or is already revoked', async () => {
+      const clientId = await register();
+      const beto = await exchange(clientId, await approve(clientId, 20));
+      const betoGrant = store.grants[0];
+
+      await expect(manager.revokeConnection(10, betoGrant.id)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(manager.revokeConnection(10, 12345)).rejects.toBeInstanceOf(NotFoundException);
+      expect(await manager.authenticate(`Bearer ${beto.access_token}`, ORIGIN)).toMatchObject({ id: 20 });
+
+      await manager.revokeConnection(20, betoGrant.id);
+      await expect(manager.revokeConnection(20, betoGrant.id)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

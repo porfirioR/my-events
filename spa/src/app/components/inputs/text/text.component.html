@@ -20,6 +20,7 @@
         autocomplete="off"
         [formControl]="$any(ngControl).control"
         [disabled]="disabled"
+        [readonly]="readonly"
         [class]="inputClasses"
         [ngClass]="stateClasses"
       />
@@ -34,6 +35,7 @@
         [autocomplete]="autocomplete === 'off' && type === 'password' ? 'on' : autocomplete"
         [formControl]="$any(ngControl).control"
         [disabled]="disabled"
+        [readonly]="readonly"
         [class]="inputClasses"
         [ngClass]="stateClasses"
       />
