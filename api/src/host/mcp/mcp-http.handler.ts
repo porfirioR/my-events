@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { McpManagerService } from '../../manager/services/mcp-manager.service';
 import { OAuthManagerService } from '../../manager/services/oauth-manager.service';
 import { OAuthError } from '../../manager/models/oauth';
@@ -12,6 +12,7 @@ import {
   OAUTH_TOKEN_PATH,
   OAuthHelper,
 } from '../../utility/helpers/oauth.helper';
+import { MCP_RATE_LIMITS, McpRateLimiter } from './mcp-rate-limiter';
 
 export const MCP_ENDPOINT_PATH = MCP_RESOURCE_PATH;
 // Metadata del recurso protegido (RFC 9728): Claude la busca cuando el MCP responde 401
@@ -25,7 +26,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Protocol-Version',
-  'Access-Control-Expose-Headers': 'WWW-Authenticate',
+  'Access-Control-Expose-Headers': 'WWW-Authenticate, Retry-After',
 };
 // RFC 6749 §5.1: las respuestas con tokens no se guardan en ninguna caché
 const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
@@ -35,11 +36,14 @@ const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
 // No vive detrás de Static Web Apps: SWA reemplaza el header Authorization y pierde los headers de respuesta (spike #290).
 @Injectable()
 export class McpHttpHandler {
+  private readonly logger = new Logger(McpHttpHandler.name);
+
   constructor(
     @Inject(MCP_TOKENS.MANAGER_SERVICE)
     private readonly mcpManagerService: McpManagerService,
     @Inject(OAUTH_TOKENS.MANAGER_SERVICE)
     private readonly oauthManagerService: OAuthManagerService,
+    private readonly rateLimiter: McpRateLimiter,
   ) {}
 
   // parsedBody: el body ya leído por Nest; en la Function llega sin leer dentro del Request
@@ -68,11 +72,20 @@ export class McpHttpHandler {
       case OAUTH_AUTHORIZATION_SERVER_PATH:
         return this.onlyGet(request, () => this.json(OAuthHelper.authorizationServerMetadata(url.origin)));
       case OAUTH_REGISTER_PATH:
-        return this.onlyPost(request, async () => this.json(await this.oauthManagerService.register(await this.readJson(request, parsedBody)), 201, NO_STORE));
+        return this.onlyPost(request, async () => {
+          const limited = await this.limit('register', this.clientIp(request));
+          if (limited) return limited;
+          return this.json(await this.oauthManagerService.register(await this.readJson(request, parsedBody)), 201, NO_STORE);
+        });
       case OAUTH_AUTHORIZE_PATH:
         return this.onlyGet(request, async () => this.redirect(await this.oauthManagerService.authorize(url.searchParams, url.origin)));
       case OAUTH_TOKEN_PATH:
-        return this.onlyPost(request, async () => this.json(await this.oauthManagerService.token(await this.readForm(request, parsedBody), url.origin), 200, NO_STORE));
+        return this.onlyPost(request, async () => {
+          const form = await this.readForm(request, parsedBody);
+          const limited = await this.limit('token', form.get('client_id') ?? this.clientIp(request));
+          if (limited) return limited;
+          return this.json(await this.oauthManagerService.token(form, url.origin), 200, NO_STORE);
+        });
       case OAUTH_REVOKE_PATH:
         return this.onlyPost(request, async () => {
           await this.oauthManagerService.revoke(await this.readForm(request, parsedBody), url.origin);
@@ -95,10 +108,60 @@ export class McpHttpHandler {
         'WWW-Authenticate': `Bearer resource_metadata="${url.origin}${MCP_PROTECTED_RESOURCE_PATH}", scope="${OAUTH_SCOPE}"`,
       });
     }
-    const response = await this.mcpManagerService.handle({ id: user.id, email: user.email }, request, parsedBody);
+    // Se lee acá (sin consumir el original) para saber qué tool se llamó; el manager recibe el mismo body
+    const body = parsedBody ?? (request.method === 'POST' ? await request.clone().json().catch(() => undefined) : undefined);
+    const tools = this.toolNames(body);
+    const limited = await this.limit('mcp', String(user.id));
+    if (limited) {
+      this.logger.warn(`MCP call rate limited: user ${user.id}, tools [${tools.join(', ')}]`);
+      return limited;
+    }
+
+    const start = Date.now();
+    const response = await this.mcpManagerService.handle({ id: user.id, email: user.email }, request, body);
     const headers = new Headers(response.headers);
     Object.entries(CORS_HEADERS).forEach(([key, value]) => headers.set(key, value));
-    return new Response(response.body, { status: response.status, headers });
+    const payload = await response.arrayBuffer();
+    // Log sin montos ni argumentos: usuario, métodos/tools, duración y resultado
+    this.logger.log(`MCP call: user ${user.id}, ${tools.length ? `tools [${tools.join(', ')}]` : `methods [${this.methods(body).join(', ')}]`}, ${Date.now() - start} ms, ${this.outcome(response.status, payload)}`);
+    return new Response(payload, { status: response.status, headers });
+  };
+
+  // 429 con Retry-After si la clave ya usó su límite; null si puede seguir
+  private limit = async (scope: keyof typeof MCP_RATE_LIMITS, key: string): Promise<Response | null> => {
+    const result = await this.rateLimiter.hit(scope, key);
+    if (result.allowed) return null;
+    if (scope !== 'mcp') this.logger.warn(`OAuth ${scope} rate limited: ${scope === 'token' ? 'client' : 'ip'} ${key}`);
+    return this.json(
+      { error: 'rate_limited', error_description: `Too many requests. Try again in ${result.retryAfterSeconds} seconds.` },
+      429,
+      { 'Retry-After': String(result.retryAfterSeconds), ...NO_STORE },
+    );
+  };
+
+  // Azure y los proxies ponen la IP real primera en x-forwarded-for
+  private clientIp = (request: Request): string =>
+    request.headers.get('x-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip') || 'unknown';
+
+  private rpcMessages = (body: unknown): { method?: unknown; params?: { name?: unknown } }[] =>
+    (Array.isArray(body) ? body : [body]).filter((m): m is { method?: unknown; params?: { name?: unknown } } => !!m && typeof m === 'object');
+
+  private methods = (body: unknown): string[] => this.rpcMessages(body).map(m => (typeof m.method === 'string' ? m.method : '?'));
+
+  private toolNames = (body: unknown): string[] =>
+    this.rpcMessages(body).filter(m => m.method === 'tools/call').map(m => (typeof m.params?.name === 'string' ? m.params.name : '?'));
+
+  // ok, tool_error (la tool falló o los argumentos no son válidos), rpc_error o el status HTTP
+  private outcome = (status: number, payload: ArrayBuffer): string => {
+    if (status >= 400) return `http_${status}`;
+    try {
+      const messages = [JSON.parse(new TextDecoder().decode(payload))].flat();
+      if (messages.some(m => m?.error)) return 'rpc_error';
+      if (messages.some(m => m?.result?.isError)) return 'tool_error';
+    } catch {
+      // 202 sin cuerpo (notificaciones) u otra respuesta que no es JSON
+    }
+    return 'ok';
   };
 
   private protectedResource = (origin: string) => ({

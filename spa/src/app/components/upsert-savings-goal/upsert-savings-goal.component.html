@@ -110,7 +110,10 @@
         <div class="flex items-start gap-2 mb-3">
           <i class="fas fa-chart-line text-info mt-1"></i>
           <div>
-            <h3 class="font-semibold text-base-content">{{ 'upsertSavingsGoal.mutualFundTitle' | translate }}</h3>
+            <h3 class="font-semibold text-base-content flex items-center gap-2">
+              {{ 'upsertSavingsGoal.mutualFundTitle' | translate }}
+              <app-help-tip text="glossary.terms.mutualFund.definition" position="bottom" />
+            </h3>
             <p class="text-sm text-base-content/70">{{ 'upsertSavingsGoal.mutualFundDescription' | translate }}</p>
           </div>
         </div>
@@ -244,7 +247,10 @@
             <div class="alert alert-success alert-soft border-2">
               <i class="fas fa-chart-line text-xl"></i>
               <div class="w-full">
-                <h4 class="font-semibold">{{ 'upsertSavingsGoal.yieldInfo' | translate }}</h4>
+                <h4 class="font-semibold flex items-center gap-2">
+                  {{ 'upsertSavingsGoal.yieldInfo' | translate }}
+                  <app-help-tip text="glossary.terms.earnings.definition" position="bottom" />
+                </h4>
                 <div class="grid grid-cols-3 gap-2 mt-1 text-sm">
                   <div>
                     <p class="opacity-70 text-xs">{{ 'upsertSavingsGoal.totalDeposited' | translate }}</p>

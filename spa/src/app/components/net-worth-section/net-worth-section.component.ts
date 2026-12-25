@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { GlossaryTerm } from '../glossary/glossary.component';
+import { HelpTipComponent } from '../help-tip/help-tip.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith } from 'rxjs';
 import { useCurrencyStore, useDashboardStore } from '../../store';
@@ -23,6 +25,8 @@ interface NetWorthInstitutionView extends NetWorthInstitutionApiModel {
 
 interface NetWorthKpi {
   label: string;
+  /** Término del glosario que explica el indicador */
+  help: GlossaryTerm;
   amount: number;
   icon: string;
   iconClass: string;
@@ -33,7 +37,7 @@ interface NetWorthKpi {
   selector: 'app-net-worth-section',
   templateUrl: './net-worth-section.component.html',
   styleUrls: ['./net-worth-section.component.css'],
-  imports: [CommonModule, RouterModule, TranslateModule],
+  imports: [CommonModule, RouterModule, TranslateModule, HelpTipComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Un custom element es inline por defecto: sin block no le aplica el space-y del dashboard
   host: { class: 'block' },
@@ -78,6 +82,7 @@ export class NetWorthSectionComponent {
     return [
       {
         label: 'netWorth.total',
+        help: 'netWorth',
         amount: current.total,
         icon: 'fa-scale-balanced',
         iconClass: 'bg-primary/15 text-primary',
@@ -85,6 +90,7 @@ export class NetWorthSectionComponent {
       },
       {
         label: 'netWorth.liquidToday',
+        help: 'availability',
         amount: this.getLiquidity(current, NetWorthLiquidity.Immediate),
         icon: 'fa-wallet',
         iconClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
@@ -92,6 +98,7 @@ export class NetWorthSectionComponent {
       },
       {
         label: 'netWorth.locked',
+        help: 'availability',
         amount: this.getLiquidity(current, NetWorthLiquidity.Locked),
         icon: 'fa-lock',
         iconClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
@@ -99,6 +106,7 @@ export class NetWorthSectionComponent {
       },
       {
         label: 'netWorth.debts',
+        help: 'debts',
         amount: current.liabilities,
         icon: 'fa-hand-holding-dollar',
         iconClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',

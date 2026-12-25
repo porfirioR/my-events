@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, computed, ef
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { HelpTipComponent } from '../help-tip/help-tip.component';
 import { map, startWith } from 'rxjs';
 import { ConfirmDialogComponent, ConfirmDialogResult } from '../confirm-dialog/confirm-dialog.component';
 import { SelectInputComponent } from '../inputs/select-input/select-input.component';
@@ -55,6 +56,7 @@ interface MappingGroup {
   templateUrl: './mymoney-category-mapping.component.html',
   imports: [
     CommonModule,
+    HelpTipComponent,
     ReactiveFormsModule,
     TranslateModule,
     ConfirmDialogComponent,

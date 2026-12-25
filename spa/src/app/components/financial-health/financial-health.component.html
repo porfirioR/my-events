@@ -54,6 +54,7 @@
             <h3 class="text-sm font-medium text-base-content/80 flex items-center gap-2">
               <i class="fas {{ item.icon }} text-base-content/50" aria-hidden="true"></i>
               {{ 'financialHealth.' + item.key + '.title' | translate }}
+              <app-help-tip [text]="'glossary.terms.' + helpTerms[item.key] + '.definition'" position="bottom" />
             </h3>
             @if (item.indicator.status) {
               <span class="badge badge-sm badge-soft" [ngClass]="classes?.badge">

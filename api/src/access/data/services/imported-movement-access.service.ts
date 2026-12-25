@@ -24,6 +24,20 @@ export class ImportedMovementAccessService extends BaseAccessService implements 
   public getBetween = async (userId: number, from: string, to: string): Promise<ImportedMovementAccessModel[]> =>
     this.getPaged(userId, from, to);
 
+  public getLatestDate = async (userId: number, until: string): Promise<string | null> => {
+    const { data, error } = await this.dbContext
+      .from(TableEnum.ImportedMovements)
+      .select('movementdate')
+      .eq(DatabaseColumns.UserId, userId)
+      .lte('movementdate', until)
+      .order('movementdate', { ascending: false })
+      .limit(1)
+      .maybeSingle<Pick<ImportedMovementEntity, 'movementdate'>>();
+
+    if (error) throw new InternalServerErrorException(error.message);
+    return data ? String(data.movementdate).substring(0, 10) : null;
+  };
+
   public upsertMany = async (requests: UpsertImportedMovementAccessRequest[]): Promise<void> => {
     const now = new Date().toISOString();
     for (const batch of this.chunk(requests)) {

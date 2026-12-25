@@ -1,9 +1,12 @@
-import { MaturityEventType, NetWorthItemType, NetWorthLiquidity } from '../../utility/enums';
+import { AccountType, MaturityEventType, NetWorthItemType, NetWorthLiquidity, ProgressionType } from '../../utility/enums';
 import { NetWorthSummaryModel } from '../models/dashboard/net-worth-summary.model';
 import { NetWorthHistoryModel } from '../models/dashboard/net-worth-history.model';
 import { MaturityCalendarModel, MaturityEventModel } from '../models/dashboard/maturity-calendar.model';
 import { DebtsLoanModel, DebtsOverviewModel } from '../models/dashboard/debts-overview.model';
 import { FinancialHealthModel } from '../models/dashboard/financial-health.model';
+import { SavingsOverviewModel } from '../models/dashboard/savings-overview.model';
+import { AccountsOverviewModel } from '../models/dashboard/accounts-overview.model';
+import { MonthlyCashflowModel, MonthlyCashflowTotalsModel } from '../models/dashboard/monthly-cashflow.model';
 
 // Conector de Claude (#235): pasa los modelos del dashboard a JSON compacto para las tools del MCP.
 // Sin ids internos y con la moneda (código ISO) y los enums como texto, para que Claude los entienda sin contexto.
@@ -31,6 +34,51 @@ const MATURITY_TYPE_NAMES: Record<MaturityEventType, string> = {
   [MaturityEventType.LentCollection]: 'lent_collection',
   [MaturityEventType.LoanEnd]: 'loan_end',
 };
+
+const SAVINGS_TYPE_NAMES: Record<ProgressionType, string> = {
+  [ProgressionType.Fixed]: 'fixed_installments',
+  [ProgressionType.Ascending]: 'ascending_installments',
+  [ProgressionType.Descending]: 'descending_installments',
+  [ProgressionType.Random]: 'random_installments',
+  [ProgressionType.FreeForm]: 'free_form',
+  [ProgressionType.Scheduled]: 'scheduled',
+  [ProgressionType.FixedDeposit]: 'fixed_deposit',
+  [ProgressionType.CDA]: 'cda',
+  [ProgressionType.MutualFund]: 'mutual_fund',
+  [ProgressionType.Rotating]: 'rotating',
+};
+
+// savingsstatus: Withdrawn (5) = ya cobrado
+const SAVINGS_STATUS_NAMES: Record<number, string> = { 1: 'active', 2: 'completed', 3: 'paused', 4: 'cancelled', 5: 'withdrawn' };
+
+export type SavingsStatusFilter = 'active' | 'completed' | 'all';
+
+// active: en curso (activas y pausadas); completed: terminadas o cobradas; all: también las canceladas
+const SAVINGS_STATUS_FILTERS: Record<SavingsStatusFilter, number[]> = {
+  active: [1, 3],
+  completed: [2, 5],
+  all: [1, 2, 3, 4, 5],
+};
+
+const ACCOUNT_TYPE_NAMES: Record<AccountType, string> = {
+  [AccountType.Checking]: 'checking',
+  [AccountType.SavingsAccount]: 'savings_account',
+  [AccountType.Cash]: 'cash',
+};
+
+// Saldos con colaboradores y de viajes activos, armados por McpManagerService (#300)
+export interface SharedBalancesData {
+  collaboratorsCurrencyId: number;
+  collaborators: { name: string; userOwes: number; collaboratorOwes: number; netBalance: number }[];
+  travels: {
+    name: string;
+    balances: {
+      currencyId: number;
+      yourBalance: number;
+      settlements: { otherMemberName: string; amount: number; direction: 'owes' | 'receives' }[];
+    }[];
+  }[];
+}
 
 // Código ISO de cada moneda por id (ej. 4 → 'PYG')
 export type CurrencyCodes = Map<number, string>;
@@ -153,6 +201,121 @@ export class McpDashboardFormatter {
     importedMonths: model.importedMonths,
     missingImportedMonths: model.missingImportedMonths,
   });
+
+  // ==================== #300 ====================
+
+  public static savingsGoals = (model: SavingsOverviewModel, codes: CurrencyCodes, status: SavingsStatusFilter) => {
+    const goals = model.goals.filter(g => SAVINGS_STATUS_FILTERS[status].includes(g.statusId));
+    return {
+      filter: status,
+      totals: model.totals.map(t => ({ currency: this.currency(t.currencyId, codes), saved: this.amount(t.saved), target: this.amount(t.target) })),
+      goals: goals.map(g => ({
+        name: g.name,
+        type: SAVINGS_TYPE_NAMES[g.progressionTypeId as ProgressionType] ?? String(g.progressionTypeId),
+        status: SAVINGS_STATUS_NAMES[g.statusId] ?? String(g.statusId),
+        institution: g.institutionName,
+        currency: this.currency(g.currencyId, codes),
+        saved: this.amount(g.currentAmount),
+        target: this.amount(g.targetAmount),
+        progressPercentage: g.progressPercentage,
+        startDate: g.startDate,
+        maturityDate: g.expectedEndDate,
+        installments: g.totalInstallments > 0 ? {
+          paid: g.paidInstallments,
+          total: g.totalInstallments,
+          next: g.nextInstallment ? { dueDate: g.nextInstallment.dueDate, amount: this.amount(g.nextInstallment.amount) } : null,
+          overdueCount: g.overdueCount,
+          overdueAmount: this.amount(g.overdueAmount),
+        } : null,
+        annualRatePercentage: g.annualRatePercentage,
+        estimatedYield: this.amountOrNull(g.estimatedYield),
+        payout: g.payoutDate || g.payoutAmount !== null ? {
+          date: g.payoutDate,
+          amount: this.amountOrNull(g.payoutAmount),
+          actualYield: this.amountOrNull(g.actualYield),
+          creditedTo: g.payoutAccountName,
+        } : null,
+        plannedDestination: g.plannedDestination,
+      })),
+    };
+  };
+
+  public static accounts = (model: AccountsOverviewModel, codes: CurrencyCodes) => ({
+    currentMonth: model.currentMonth,
+    // Cuentas cuyo saldo no es del mes actual (o nunca se cargó): Claude puede sugerir actualizarlas
+    outdatedCount: model.accounts.filter(a => a.monthsSinceUpdate !== 0).length,
+    totals: model.totals.map(t => ({ currency: this.currency(t.currencyId, codes), balance: this.amount(t.balance) })),
+    accounts: model.accounts.map(a => ({
+      name: a.name,
+      type: ACCOUNT_TYPE_NAMES[a.type as AccountType] ?? String(a.type),
+      institution: a.institutionName,
+      currency: this.currency(a.currencyId, codes),
+      balance: this.amountOrNull(a.balance),
+      balanceMonth: a.balanceMonth,
+      monthsSinceUpdate: a.monthsSinceUpdate,
+    })),
+  });
+
+  public static monthlySummary = (model: MonthlyCashflowModel, codes: CurrencyCodes) => {
+    const totals = (t: MonthlyCashflowTotalsModel) => ({
+      income: this.amount(t.income),
+      extraordinaryIncome: this.amount(t.extraordinaryIncome),
+      consumption: this.amount(t.consumption),
+      refunds: this.amount(t.refunds),
+      netConsumption: this.amount(t.netConsumption),
+      essentialExpense: this.amount(t.essentialExpense),
+      savingsContributions: this.amount(t.savingsContributions),
+    });
+    return {
+      month: model.month,
+      currency: this.currency(model.currencyId, codes),
+      isComplete: model.isComplete,
+      lastImportedDate: model.lastImportedDate,
+      movementCount: model.movementCount,
+      totals: {
+        ...totals(model.totals),
+        nonEssentialExpense: this.amount(model.nonEssentialExpense),
+        movedSavings: this.amount(model.movedSavings),
+        otherTransfersOut: this.amount(model.otherTransfersOut),
+      },
+      topCategories: model.topCategories.map(c => ({
+        name: c.name,
+        amount: this.amount(c.amount),
+        isEssential: c.isEssential,
+        sharePercentage: c.sharePercentage,
+      })),
+      previousMonth: { month: model.previousMonth, totals: model.previous ? totals(model.previous) : null },
+      average: { months: model.averageMonths, totals: model.average ? totals(model.average) : null },
+    };
+  };
+
+  public static sharedBalances = (data: SharedBalancesData, codes: CurrencyCodes) => {
+    const collaboratorCurrency = this.currency(data.collaboratorsCurrencyId, codes);
+    return {
+      collaborators: data.collaborators.map(c => ({
+        name: c.name,
+        currency: collaboratorCurrency,
+        // owes_you = te debe; you_owe = le debés
+        direction: c.netBalance > 0 ? 'owes_you' : 'you_owe',
+        amount: Math.abs(this.amount(c.netBalance)),
+        theyOweYou: this.amount(c.collaboratorOwes),
+        youOweThem: this.amount(c.userOwes),
+      })),
+      travels: data.travels.map(t => ({
+        name: t.name,
+        balances: t.balances.map(b => ({
+          currency: this.currency(b.currencyId, codes),
+          // Positivo = te deben; negativo = debés
+          yourBalance: this.amount(b.yourBalance),
+          settlements: b.settlements.map(s => ({
+            with: s.otherMemberName,
+            direction: s.direction === 'receives' ? 'owes_you' : 'you_owe',
+            amount: this.amount(s.amount),
+          })),
+        })),
+      })),
+    };
+  };
 
   private static currency = (currencyId: number, codes: CurrencyCodes): string => codes.get(currencyId) ?? `currency_${currencyId}`;
 

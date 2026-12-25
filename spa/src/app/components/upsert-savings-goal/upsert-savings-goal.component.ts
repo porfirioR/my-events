@@ -19,6 +19,7 @@ import {
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { startWith } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { HelpTipComponent } from '../help-tip/help-tip.component';
 import { TextComponent } from '../inputs/text/text.component';
 import { SelectInputComponent } from '../inputs/select-input/select-input.component';
 import { DateInputComponent } from '../inputs/date-input/date-input.component';
@@ -54,6 +55,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
+    HelpTipComponent,
     RouterModule,
     ReactiveFormsModule,
     TranslateModule,

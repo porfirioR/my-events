@@ -101,8 +101,8 @@
     "emailVerifiedRedirecting": "Your email has been verified. Redirecting to Sign in...",
     "verificationFailed": "Verification Failed",
     "sendNewVerificationEmail": "Send New Verification Email",
-    "invalidVerificationLink": "Invalid verification link. No token provided.",
-    "invalidOrExpiredToken": "Invalid or expired verification token. Please request a new one.",
+    "invalidVerificationLink": "Invalid verification link: the code is missing.",
+    "invalidOrExpiredToken": "Invalid or expired verification code. Please request a new one.",
     "emailVerifiedSuccessMessage": "Email verified successfully!",
     "sessionExpiredTitle": "Session expired",
     "sessionExpired": "For your security, your session was closed. Please sign in again to continue."
@@ -368,15 +368,15 @@
     "currency": "Currency",
     "updateBalances": "Update balances",
     "total": "Net worth",
-    "liquidToday": "Liquid today",
-    "locked": "Locked",
+    "liquidToday": "Available today",
+    "locked": "Available later",
     "debts": "Debts",
-    "byLiquidity": "By liquidity",
-    "byInstitution": "By institution",
-    "liquidityImmediate": "Immediate",
-    "liquidityDays": "Within days",
-    "liquidityLocked": "Locked",
-    "liquidityReceivable": "Receivable",
+    "byLiquidity": "When can you use it?",
+    "byInstitution": "By bank or institution",
+    "liquidityImmediate": "Available today",
+    "liquidityDays": "In a few days",
+    "liquidityLocked": "At maturity",
+    "liquidityReceivable": "Owed to you",
     "noInstitution": "No institution",
     "debt": "Debt",
     "accountsWithoutBalance": "Active accounts without a balance: {{count}}. They don't count toward net worth.",
@@ -386,16 +386,16 @@
     "loadError": "Net worth could not be loaded.",
     "retry": "Retry",
     "filterByLiquidity": "See which institutions hold it",
-    "filterHint": "Tap a liquidity to see which institutions hold it; tap an institution to see what it holds.",
+    "filterHint": "Tap a group to see which institutions hold it; tap an institution to see what it holds.",
     "clearFilter": "Show all",
-    "noneWithLiquidity": "No institution has amounts in this liquidity.",
+    "noneWithLiquidity": "No institution has amounts in this group.",
     "availableFrom": "Released {{date}}",
     "noAvailableDate": "No estimated date",
     "collectUntil": "Fully collected {{date}}",
     "itemAccount": "Account",
     "itemSavings": "Savings",
-    "itemLentLoan": "Loan given",
-    "itemBorrowedLoan": "Loan"
+    "itemLentLoan": "Money you lent",
+    "itemBorrowedLoan": "Loan you took"
   },
   "maturities": {
     "title": "Upcoming maturities",
@@ -619,7 +619,7 @@
     "enterAmountFirst": "Enter the operation amount first to split it",
     "paid": "paid",
     "payerReceives": "The others owe {{amount}} to {{name}}",
-    "paymentInstitution": "Institution (optional)",
+    "paymentInstitution": "Bank or institution (optional)",
     "paymentInstitutionDesc": "Which card or bank was used. It is remembered for next time"
   },
   "inputs": {
@@ -666,7 +666,7 @@
     "goalDeletedSuccess": "Savings goal deleted successfully",
     "deposit": "Deposit",
     "atMaturity": "At maturity",
-    "institution": "Institution",
+    "institution": "Bank or institution",
     "allInstitutions": "All institutions",
     "noInstitution": "No institution",
     "institutionTotal": "Saved in {{name}} (with the status filter):",
@@ -763,7 +763,7 @@
     "skipInstallmentTitle": "Skip Installment",
     "skipInstallmentMessage": "Are you sure you want to skip installment #{{number}}?",
     "installmentSkipped": "Installment skipped",
-    "programmedSavingsSummary": "Yield Summary",
+    "programmedSavingsSummary": "Earnings (interest) summary",
     "nextInstallment": "Next Installment",
     "installmentNumber": "Installment #",
     "dueOn": "Due on",
@@ -799,7 +799,7 @@
     "currency": "Currency",
     "progressionType": "Progression Type",
     "selectHowToSave": "Select how you want to save",
-    "institution": "Institution",
+    "institution": "Bank or institution",
     "institutionOptional": "Institution (optional)",
     "institutionDesc": "Bank or cooperative where this saving is held",
     "institutionOptionalDesc": "If you set where the money is, this saving counts toward your net worth. Without an institution it is treated as a goal and does not count.",
@@ -850,7 +850,7 @@
     "paymentPeriod1": "1st–10th (day 1)",
     "paymentPeriod2": "11th–20th (day 11)",
     "paymentPeriod3": "21st–end of month (day 21)",
-    "yieldInfo": "Yield Projection",
+    "yieldInfo": "Earnings (interest) projection",
     "totalDeposited": "Total deposited",
     "yieldAmount": "Estimated yield",
     "totalAtEnd": "Total at maturity",
@@ -1036,9 +1036,10 @@
     "My Money Import": "My Money · Import",
     "My Money Categories": "My Money · Categories",
     "Collaborator Statistics": "Collaborator statistics",
-    "My Money Reconciliation": "My Money · Reconciliation",
+    "My Money Reconciliation": "My Money · Review payments",
     "Connect": "Connect",
-    "Connected apps": "Connected apps"
+    "Connected apps": "Connected apps",
+    "Glossary": "What does it mean?"
   },
   "travels": {
     "title": "Travels",
@@ -1218,8 +1219,8 @@
   },
   "resetPassword": {
     "subtitle": "Please fill in the fields to reset your password",
-    "token": "Token",
-    "tokenPlaceholder": "Verification Token",
+    "token": "Code",
+    "tokenPlaceholder": "Verification code",
     "newPassword": "New Password",
     "confirmPassword": "Confirm New Password",
     "resetting": "Resetting...",
@@ -1263,7 +1264,7 @@
     "typeOther": "Other",
     "addNew": "Add institution",
     "newTitle": "New institution",
-    "name": "Institution name",
+    "name": "Bank or institution name",
     "namePlaceholder": "E.g.: Medalla Milagrosa Cooperative",
     "type": "Institution type",
     "add": "Add",
@@ -1342,7 +1343,7 @@
     "completedDate": "Paid off date",
     "nextInstallment": "Next installment",
     "dueDate": "Due date",
-    "amortizationTable": "Amortization table",
+    "amortizationTable": "Payment plan",
     "paymentHistory": "Payment history",
     "total": "Total",
     "capital": "Principal",
@@ -1392,11 +1393,11 @@
     "descriptionOptional": "Description (optional)",
     "descriptionPlaceholder": "Additional notes about the loan...",
     "currency": "Currency",
-    "lenderEntity": "Lender entity",
+    "lenderEntity": "Bank or institution that lent to you",
     "lenderCustomName": "Lender name",
     "lenderCustomNameExample": "E.g.: John, My company, etc.",
     "loanType": "Loan type",
-    "amortizationType": "Amortization type",
+    "amortizationType": "How installments are calculated",
     "amortFrenchDesc": "Fixed monthly payment (most common)",
     "amortSimpleDesc": "Simple interest on principal",
     "principalAmount": "Principal amount",
@@ -1433,7 +1434,7 @@
     "direction": "Who lends?",
     "directionBorrowedDesc": "You borrowed money: payments come out of your pocket",
     "directionLentDesc": "You lent money to someone: payments are collections",
-    "lentEntity": "Institution / channel",
+    "lentEntity": "Bank, institution or channel",
     "debtorName": "Debtor name",
     "debtorNameExample": "E.g.: John Doe",
     "principalAmountLentDesc": "Amount you lend (without interest)",
@@ -1459,7 +1460,7 @@
     "name": "Name",
     "nameExample": "E.g. Itaú savings account",
     "type": "Account type",
-    "institution": "Institution",
+    "institution": "Bank or institution",
     "currency": "Currency",
     "notes": "Notes (optional)",
     "notesPlaceholder": "E.g. salary account",
@@ -1493,7 +1494,7 @@
     "cushion": {
       "title": "Cushion months",
       "summary": "If your income stopped, what you have available covers {{value}} months of essential expenses.",
-      "available": "Available now (immediate liquidity)",
+      "available": "Available today",
       "expense": "Essential expenses per month",
       "goal": "Goal: {{green}} months or more"
     },
@@ -1505,7 +1506,7 @@
       "goal": "Goal: {{green}} % or more"
     },
     "debt": {
-      "title": "Debt rate",
+      "title": "Share of income going to installments",
       "summary": "{{value}} % of your monthly income goes to loan installments.",
       "installments": "This month's loan installments",
       "goal": "Goal: {{green}} % or less"
@@ -1545,10 +1546,10 @@
     "stepUpload": "Upload the file",
     "stepReview": "Review the categories",
     "stepImport": "Import",
-    "stepReconcile": "Reconcile the installments",
+    "stepReconcile": "Confirm the paid installments",
     "tabImport": "Import",
     "tabCategories": "Categories",
-    "tabReconciliation": "Reconciliation",
+    "tabReconciliation": "Review payments",
     "pendingBadge": "{{count}} categories to review",
     "pendingAlert": "{{count}} categories are not reviewed yet: they use the default classification until you confirm them.",
     "reviewCategories": "Review categories"
@@ -1557,13 +1558,13 @@
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "markAsPaid": "Mark as paid in my-events the installments paid only in My Money",
-    "reconcileAll": "Reconcile all ({{count}})",
-    "reconcile": "Reconcile",
+    "reconcileAll": "Confirm all ({{count}})",
+    "reconcile": "Confirm",
     "undo": "Undo",
-    "hint": "Each My Money transfer to a savings goal or loan is matched with its installment: by the number in the description (\"Aho3 4/12\" → installment 4) or, without a number, by date and amount. Undoing a reconciliation does not delete the payment.",
-    "applyResult": "{{reconciled}} reconciled, {{paid}} installments marked as paid.",
-    "applyFailed": "{{count}} could not be reconciled:",
-    "loadError": "The reconciliation could not be loaded.",
+    "hint": "Each My Money transfer to a savings goal or loan is matched with its installment: by the number in the description (\"Aho3 4/12\" → installment 4) or, without a number, by date and amount. Undoing a confirmation does not delete the payment.",
+    "applyResult": "{{reconciled}} confirmed, {{paid}} installments marked as paid.",
+    "applyFailed": "{{count}} could not be confirmed:",
+    "loadError": "The payments to review could not be loaded.",
     "rowsTitle": "My Money transfers of the month",
     "noRows": "There are no transfers to savings goals or loans this month. Did you import this month?",
     "installment": "Installment {{number}}",
@@ -1577,8 +1578,8 @@
     "pendingInBothHint": "Installments due this month that are not paid anywhere.",
     "noDifferences": "No differences.",
     "status": {
-      "reconciled": "Reconciled",
-      "matched": "To reconcile",
+      "reconciled": "Confirmed",
+      "matched": "To confirm",
       "paidOnlyInMyMoney": "Paid only in My Money",
       "unmatched": "No installment",
       "noInstallments": "No installments (free contribution)"
@@ -1586,16 +1587,16 @@
     "payoutsTitle": "Savings withdrawals",
     "payoutsHint": "Each My Money withdrawal is matched with the savings goal payout in my-events: same amount and up to 3 days apart.",
     "paidOut": "paid out on {{date}} for {{amount}}",
-    "payoutDiffers": "The payout in my-events differs in amount or date. Check it before reconciling.",
-    "partialHint": "Partial withdrawal (or the goal is already reconciled with another withdrawal): informational only.",
+    "payoutDiffers": "The payout in my-events differs in amount or date. Check it before confirming.",
+    "partialHint": "Partial withdrawal (or the goal is already confirmed with another withdrawal): informational only.",
     "registerPayout": "Register payout",
     "registerPayoutTitle": "Register payout",
-    "registerPayoutMessage": "The payout of \"{{goal}}\" for {{amount}} on {{date}} will be registered and reconciled with the withdrawal. The goal becomes paid out and its pending installments are skipped.",
+    "registerPayoutMessage": "The payout of \"{{goal}}\" for {{amount}} on {{date}} will be registered and confirmed against the withdrawal. The goal becomes paid out and its pending installments are skipped.",
     "noPayouts": "No savings withdrawals this month.",
     "payoutsWithoutWithdrawal": "Paid out in my-events without a withdrawal in My Money",
     "payoutStatus": {
-      "reconciled": "Reconciled",
-      "matched": "To reconcile",
+      "reconciled": "Confirmed",
+      "matched": "To confirm",
       "differs": "With differences",
       "notPaidOut": "Paid out only in My Money",
       "partial": "Partial withdrawal"
@@ -1707,10 +1708,10 @@
       "refund": "Refunds",
       "unclassified": "Unclassified (categories to review)",
       "rematched": "Recreated in My Money",
-      "skippedYields": "Yields (not stored)",
+      "skippedYields": "Interest earnings (not stored)",
       "savingDeposit": "Savings: deposits (already in transfers)",
       "savingWithdrawal": "Savings: withdrawals (already in transfers)",
-      "savingYield": "Savings: yields (not stored)"
+      "savingYield": "Savings: interest earnings (not stored)"
     },
     "rejectedTitle": "The file cannot be imported",
     "rejectedDescription": "These problems were found in {{file}}:",
@@ -1745,7 +1746,7 @@
       "invalidType": "Invalid type {{value}}: expected income, expense or saving.",
       "invalidBoolean": "Invalid value {{value}}: true or false is expected.",
       "invalidText": "Invalid value {{value}}: a text is expected.",
-      "invalidAmount": "Invalid amount {{value}}: it must be a whole number greater than zero (only a yield can be zero or negative).",
+      "invalidAmount": "Invalid amount {{value}}: it must be a whole number greater than zero (only an interest earning can be zero or negative).",
       "invalidTotal": "Invalid total amount {{value}}: it must be a number greater than or equal to zero.",
       "dateOutOfRange": "The date {{value}} is outside the file range ({{from}} – {{to}}).",
       "duplicateId": "The id {{value}} is repeated.",
@@ -1759,16 +1760,16 @@
     "savings": "Savings",
     "savingDeposit": "Savings deposits",
     "savingWithdrawal": "Savings withdrawals",
-    "savingYield": "Yields",
+    "savingYield": "Earnings (interest)",
     "savingYieldHint": "Not imported: they stay in the savings and come with the withdrawal.",
     "savingNet": "Net savings",
     "plan": {
       "title": "Importing this file will",
       "hint": "Compared with what is already imported. Nothing has been saved yet.",
-      "reconciledToDelete": "{{count}} reconciled movements are no longer in My Money: they will be deleted and lose their reconciliation (the payment in my-events stays).",
+      "reconciledToDelete": "{{count}} confirmed movements are no longer in My Money: they will be deleted and lose their confirmation (the payment in my-events stays).",
       "savingsToLoan": "{{count}} savings movements have a description pattern that points to a loan. Check the pattern:",
       "rematches": "{{count}} movements recreated in My Money with another id: they are recognized and kept",
-      "keepsReconciliation": "keeps its reconciliation",
+      "keepsReconciliation": "keeps its confirmation",
       "newCategories": "{{count}} new categories are added to the mapping",
       "type": "Type",
       "origin": "Mapping",
@@ -1857,7 +1858,7 @@
     "title": "Connect to my-events",
     "subtitle": "{{client}} wants to access your my-events account.",
     "permissionsTitle": "It will be able to:",
-    "permissionRead": "See your net worth, accounts, savings, maturities, loans and indicators.",
+    "permissionRead": "See your net worth, accounts, savings, maturities, loans, indicators, spending by category and balances with collaborators.",
     "readOnly": "Read only: it cannot create, change or delete anything.",
     "returnTo": "When you allow, you go back to {{host}}.",
     "allow": "Allow",
@@ -1890,5 +1891,90 @@
     "mcpUrlHint": "Copy it and paste it in Claude.",
     "copy": "Copy",
     "copied": "Copied"
+  },
+  "glossary": {
+    "title": "What does it mean?",
+    "subtitle": "The app's terms explained in one line, with an example.",
+    "example": "Example",
+    "search": "Search a term",
+    "menu": "What does it mean?",
+    "terms": {
+      "netWorth": {
+        "term": "Net worth",
+        "definition": "Everything you own minus everything you owe.",
+        "example": "You have ₲ 30,000,000 in accounts and savings and owe ₲ 8,000,000: your net worth is ₲ 22,000,000."
+      },
+      "availability": {
+        "term": "When can you use it?",
+        "definition": "Groups your money by when you can use it: today, in a few days, when a saving matures, or when you get paid back.",
+        "example": "Your savings account is available today; a CDA maturing in March can only be used in March."
+      },
+      "cushion": {
+        "term": "Months of cushion",
+        "definition": "How many months your essential expenses would be covered by the money available today if your income stopped.",
+        "example": "You have ₲ 12,000,000 available and spend ₲ 4,000,000 a month on essentials: 3 months of cushion."
+      },
+      "savingsRate": {
+        "term": "Savings rate",
+        "definition": "The share of your monthly income that you set aside for savings.",
+        "example": "You earn ₲ 10,000,000 and put ₲ 1,500,000 into savings: you save 15%."
+      },
+      "debtRate": {
+        "term": "Share of income going to installments",
+        "definition": "The share of your monthly income that goes to loan and card installments.",
+        "example": "You earn ₲ 10,000,000 and pay ₲ 2,500,000 in installments: 25% of your income goes to installments."
+      },
+      "spendingVsTransfer": {
+        "term": "Spending vs. transfer",
+        "definition": "Spending is money that leaves (groceries, fuel, bills). A transfer only moves it between your accounts or into your savings: it is not spending.",
+        "example": "Moving ₲ 1,000,000 from your salary account to a saving is a transfer; paying ₲ 300,000 at the supermarket is spending."
+      },
+      "rotatingSavings": {
+        "term": "Rotating savings (rueda)",
+        "definition": "Group savings: everyone pays a fixed monthly amount and each month one person collects the total (by draw or turn). It earns no interest.",
+        "example": "10 people put in ₲ 500,000 a month: each month someone collects ₲ 5,000,000."
+      },
+      "cda": {
+        "term": "CDA",
+        "definition": "Savings deposit certificate: you leave a fixed amount at the bank for a term and at maturity you get it back plus interest. You cannot use it before it matures.",
+        "example": "You put ₲ 20,000,000 for 1 year at 8%: at maturity you collect about ₲ 21,600,000."
+      },
+      "mutualFund": {
+        "term": "Mutual fund",
+        "definition": "A fund you can put money into and take it out whenever you want; what you earn changes day by day depending on how the fund does.",
+        "example": "You put in ₲ 5,000,000 and after 6 months it is worth ₲ 5,200,000: you earned ₲ 200,000."
+      },
+      "earnings": {
+        "term": "Earnings (interest)",
+        "definition": "What the bank or investment pays you on top of the money you put in.",
+        "example": "You save ₲ 12,000,000 and collect ₲ 12,900,000: the earnings are ₲ 900,000."
+      },
+      "paymentPlan": {
+        "term": "Payment plan",
+        "definition": "The list of a loan's installments with their dates and how much of each one is interest and how much is debt. Also called an amortization table.",
+        "example": "A ₲ 12,000,000 loan in 12 installments: early installments carry more interest, later ones more debt."
+      },
+      "annualRate": {
+        "term": "Annual rate",
+        "definition": "The yearly interest percentage a loan charges or a saving pays.",
+        "example": "A ₲ 10,000,000 loan at 20% a year costs about ₲ 2,000,000 in interest per year."
+      },
+      "reviewPayments": {
+        "term": "Review payments",
+        "definition": "Matches the transfers imported from My Money with the installments of your savings and loans, so they are marked as paid without entering them by hand.",
+        "example": "The transfer \"Aho3 4/12\" for ₲ 500,000 is confirmed as installment 4 of your saving 3."
+      },
+      "owedToYou": {
+        "term": "Owed to you",
+        "definition": "Money you lent that still has to be paid back. It counts toward your net worth.",
+        "example": "You lent a friend ₲ 2,000,000 and they paid back ₲ 500,000: you are owed ₲ 1,500,000."
+      },
+      "debts": {
+        "term": "Debts",
+        "definition": "What you still have to pay on your loans and cards (not the original total).",
+        "example": "You borrowed ₲ 10,000,000 and have paid ₲ 4,000,000: your debt is ₲ 6,000,000."
+      }
+    },
+    "noResults": "We could not find that term."
   }
 }

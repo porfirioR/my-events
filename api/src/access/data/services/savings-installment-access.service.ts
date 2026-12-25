@@ -103,6 +103,26 @@ export class SavingsInstallmentAccessService extends BaseAccessService implement
     return data?.map(this.mapEntityToAccessModel) || [];
   };
 
+  // Pagina de a 1000 (límite de Supabase): un usuario con muchos ahorros puede tener miles de cuotas
+  public getByGoalIds = async (savingsGoalIds: number[]): Promise<SavingsInstallmentAccessModel[]> => {
+    if (savingsGoalIds.length === 0) return [];
+    const pageSize = 1000;
+    const result: SavingsInstallmentAccessModel[] = [];
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await this.dbContext
+        .from(TableEnum.SavingsInstallments)
+        .select(DatabaseColumns.All)
+        .in(DatabaseColumns.SavingsGoalId, savingsGoalIds)
+        .order(DatabaseColumns.SavingsGoalId, { ascending: true })
+        .order(DatabaseColumns.InstallmentNumber, { ascending: true })
+        .range(from, from + pageSize - 1);
+
+      if (error) throw new InternalServerErrorException(error.message);
+      result.push(...(data ?? []).map(this.mapEntityToAccessModel));
+      if (!data || data.length < pageSize) return result;
+    }
+  };
+
   public getPendingInstallments = async (
     savingsGoalId: number,
   ): Promise<SavingsInstallmentAccessModel[]> => {

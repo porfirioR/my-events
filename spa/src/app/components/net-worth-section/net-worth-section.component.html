@@ -81,6 +81,7 @@
               <i class="fas {{ kpi.icon }} text-xs" aria-hidden="true"></i>
             </span>
             <span class="truncate">{{ kpi.label | translate }}</span>
+            <app-help-tip [text]="'glossary.terms.' + kpi.help + '.definition'" position="bottom" />
           </dt>
           <dd class="mt-2 text-base sm:text-xl font-bold tabular-nums break-words {{ kpi.valueClass }}">
             {{ formatCurrency(kpi.amount, current()!.currencyId) }}
@@ -92,7 +93,10 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
       <!-- Por liquidez: barra apilada de los activos -->
       <section aria-labelledby="net-worth-liquidity-heading">
-        <h3 id="net-worth-liquidity-heading" class="text-sm font-semibold text-base-content mb-3">{{ 'netWorth.byLiquidity' | translate }}</h3>
+        <h3 id="net-worth-liquidity-heading" class="text-sm font-semibold text-base-content mb-3 flex items-center gap-2">
+          {{ 'netWorth.byLiquidity' | translate }}
+          <app-help-tip text="glossary.terms.availability.definition" />
+        </h3>
         <div class="flex h-3 w-full rounded-full overflow-hidden bg-base-200 dark:bg-base-300">
           @for (segment of liquiditySegments(); track segment.liquidity) {
             @if (segment.share > 0) {

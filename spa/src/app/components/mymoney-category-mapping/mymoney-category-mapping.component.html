@@ -28,7 +28,10 @@
 
       @for (group of groups(); track group.title; let groupIndex = $index) {
         <article class="bg-base-100 rounded-xl shadow-sm border border-base-300/60 p-5" [attr.aria-labelledby]="'mapping-group-' + groupIndex">
-          <h2 [id]="'mapping-group-' + groupIndex" class="font-semibold text-base-content">{{ group.title | translate }}</h2>
+          <h2 [id]="'mapping-group-' + groupIndex" class="font-semibold text-base-content flex items-center gap-2">
+            {{ group.title | translate }}
+            <app-help-tip text="glossary.terms.spendingVsTransfer.definition" position="bottom" />
+          </h2>
           <p class="text-xs text-base-content/60 mt-1">{{ group.hint | translate }}</p>
 
           <div class="hidden md:grid grid-cols-12 gap-3 mt-4 pb-2 border-b border-base-300/60 text-xs font-medium text-base-content/60" aria-hidden="true">

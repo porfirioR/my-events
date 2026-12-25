@@ -53,6 +53,11 @@ export interface ISavingsInstallmentAccessService {
   getDueBetweenByGoalIds(savingsGoalIds: number[], from: string, to: string): Promise<SavingsInstallmentAccessModel[]>;
 
   /**
+   * Todas las cuotas de varios ahorros en una sola consulta (conector de Claude, #300), ordenadas por ahorro y número
+   */
+  getByGoalIds(savingsGoalIds: number[]): Promise<SavingsInstallmentAccessModel[]>;
+
+  /**
    * Actualiza una cuota existente
    * @param accessRequest - Datos actualizados de la cuota
    * @returns Promise con la cuota actualizada

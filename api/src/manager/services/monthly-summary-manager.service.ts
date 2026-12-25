@@ -8,6 +8,7 @@ import { ACCOUNT_TOKENS, IMPORT_TOKENS } from '../../utility/constants/injection
 import { SPA_URL } from '../../utility/constants';
 import { MaturityEventType, NetWorthLiquidity } from '../../utility/enums';
 import { MonthlySummaryHelper, MonthlySummaryInput, SummaryLanguage, SummaryLoan } from '../../utility/helpers/monthly-summary.helper';
+import { MYMONEY_IMPORT_LAST_DAYS } from '../../utility/helpers/mymoney-cashflow.helper';
 import { DashboardManagerService } from './dashboard-manager.service';
 import { MyMoneyReconciliationManagerService } from './mymoney-reconciliation-manager.service';
 import { MonthlySummaryResultModel, MonthlySummaryRunModel } from '../models/jobs/monthly-summary-run.model';
@@ -15,8 +16,6 @@ import { DebtsLoanModel } from '../models/dashboard/debts-overview.model';
 
 // El resumen, como los indicadores, solo mira guaraníes por ahora
 const SUMMARY_CURRENCY_ID = 4;
-// My Money se considera importado hasta el final del mes anterior si hay movimientos de sus últimos días
-const IMPORT_LAST_DAYS = 5;
 // Estados de la conciliación que todavía falta confirmar
 const PENDING_RECONCILIATION = ['matched', 'paidOnlyInMyMoney'];
 
@@ -116,7 +115,7 @@ export class MonthlySummaryManagerService {
     let reconcileCount = 0;
     if (usesMyMoney) {
       const previousEnd = this.monthEnd(previousMonth);
-      const lastDays = await this.importedMovementAccessService.getBetween(userId, this.shiftDays(previousEnd, -(IMPORT_LAST_DAYS - 1)), previousEnd);
+      const lastDays = await this.importedMovementAccessService.getBetween(userId, this.shiftDays(previousEnd, -(MYMONEY_IMPORT_LAST_DAYS - 1)), previousEnd);
       importMyMoney = lastDays.length === 0;
       const reconciliation = await this.reconciliationManagerService.getReconciliation(userId, previousMonth);
       reconcileCount = reconciliation.rows.filter(row => PENDING_RECONCILIATION.includes(row.status)).length;
