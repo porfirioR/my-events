@@ -1036,7 +1036,9 @@
     "My Money Import": "My Money · Importar",
     "My Money Categories": "My Money · Categorías",
     "Collaborator Statistics": "Estadísticas del colaborador",
-    "My Money Reconciliation": "My Money · Conciliación"
+    "My Money Reconciliation": "My Money · Conciliación",
+    "Connect": "Conectar",
+    "Connected apps": "Aplicaciones conectadas"
   },
   "travels": {
     "title": "Viajes",
@@ -1861,5 +1863,32 @@
     "allow": "Permitir",
     "loading": "Cargando",
     "invalidRequest": "El pedido de conexión no es válido o ya venció. Volvé a conectar desde Claude."
+  },
+  "connectedApps": {
+    "menu": "Aplicaciones conectadas",
+    "title": "Aplicaciones conectadas",
+    "subtitle": "Las apps que pueden ver tus datos de my-events. Si ya no usás una, revocala y pierde el acceso al instante.",
+    "claudeWeb": "Claude (web, escritorio y celular)",
+    "claudeCode": "Claude Code (en tu computadora)",
+    "otherApp": "Otra aplicación",
+    "connectedOn": "Conectada el {{date}}",
+    "lastUsed": "último uso: {{when}}",
+    "revoke": "Revocar",
+    "revokeTitle": "¿Revocar el acceso?",
+    "revokeMessage": "{{app}} ya no va a poder ver tus datos. Si la querés usar de nuevo, la volvés a conectar desde Claude.",
+    "revoked": "Acceso revocado",
+    "notFound": "Esa conexión ya no existe o ya estaba revocada.",
+    "loadError": "No se pudieron cargar las aplicaciones conectadas.",
+    "duplicatesHint": "Cada vez que volvés a conectar Claude se crea una conexión nueva. Si ves una repetida, revocá la que tenga el último uso más viejo.",
+    "emptyTitle": "No tenés aplicaciones conectadas",
+    "emptyMessage": "Conectá tu cuenta de Claude para hacerle preguntas sobre tu plata: \"¿cuánto tengo disponible?\", \"¿qué vence este mes?\".",
+    "howToTitle": "Cómo conectar Claude",
+    "howToStep1": "En Claude, entrá a Configuración → Conectores → Agregar conector personalizado.",
+    "howToStep2": "Pegá la dirección del conector de my-events y guardá.",
+    "howToStep3": "Claude te trae acá: iniciá sesión y tocá Permitir.",
+    "mcpUrl": "Dirección del conector",
+    "mcpUrlHint": "Copiala y pegala en Claude.",
+    "copy": "Copiar",
+    "copied": "Copiado"
   }
 }

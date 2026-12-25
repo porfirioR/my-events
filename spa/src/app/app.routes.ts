@@ -120,6 +120,13 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () => import('./components/oauth-consent/oauth-consent.component').then((x) => x.OAuthConsentComponent),
       },
+      // Aplicaciones conectadas al conector de Claude (#291)
+      {
+        path: 'connected-apps',
+        title: 'Connected apps',
+        canActivate: [authGuard],
+        loadComponent: () => import('./components/connected-apps/connected-apps.component').then((x) => x.ConnectedAppsComponent),
+      },
       {
         path: 'debts',
         title: 'Debts',

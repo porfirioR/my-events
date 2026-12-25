@@ -2,8 +2,13 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { BaseAccessService, DbContextService } from '.';
 import { DatabaseColumns, TableEnum } from '../../../utility/enums';
 import { OAuthHelper } from '../../../utility/helpers/oauth.helper';
-import { IOAuthGrantAccessService, OAuthGrantAccessModel, OAuthRefreshTokenAccessModel } from '../../contract/oauth';
-import { OAuthGrantEntity, OAuthRefreshTokenEntity } from '../entities/oauth.entity';
+import { IOAuthGrantAccessService, OAuthConnectionAccessModel, OAuthGrantAccessModel, OAuthRefreshTokenAccessModel } from '../../contract/oauth';
+import { OAuthClientEntity, OAuthGrantEntity, OAuthRefreshTokenEntity } from '../entities/oauth.entity';
+
+// Conexión con su cliente embebido (FK oauthgrants.clientid → oauthclients.id)
+type OAuthConnectionRow = Pick<OAuthGrantEntity, 'id' | 'lastusedat' | 'datecreated'> & {
+  oauthclients: Pick<OAuthClientEntity, 'clientname' | 'redirecturis'> | null;
+};
 
 // Conexiones (oauthgrants) y sus refresh tokens (oauthrefreshtokens)
 @Injectable()
@@ -32,6 +37,25 @@ export class OAuthGrantAccessService extends BaseAccessService implements IOAuth
 
     if (error) throw new InternalServerErrorException(error.message);
     return data ? this.mapGrant(data) : null;
+  };
+
+  public getActiveByUserId = async (userId: number): Promise<OAuthConnectionAccessModel[]> => {
+    const { data, error } = await this.dbContext
+      .from(TableEnum.OAuthGrants)
+      .select(`id, lastusedat, datecreated, ${TableEnum.OAuthClients}(clientname, redirecturis)`)
+      .eq(DatabaseColumns.UserId, userId)
+      .is('revokedat', null)
+      .order('lastusedat', { ascending: false, nullsFirst: false })
+      .returns<OAuthConnectionRow[]>();
+
+    if (error) throw new InternalServerErrorException(error.message);
+    return (data ?? []).map(row => new OAuthConnectionAccessModel(
+      row.id,
+      row.oauthclients?.clientname ?? '',
+      row.oauthclients?.redirecturis ?? [],
+      row.lastusedat ? OAuthHelper.fromDbTimestamp(row.lastusedat) : null,
+      OAuthHelper.fromDbTimestamp(row.datecreated),
+    ));
   };
 
   public touch = async (id: number): Promise<void> => {

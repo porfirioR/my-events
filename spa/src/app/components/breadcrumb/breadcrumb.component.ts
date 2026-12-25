@@ -22,6 +22,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   accounts: 'common.accounts',
   maturities: 'maturities.title',
   debts: 'debts.title',
+  'oauth/consent': 'oauthConsent.title',
+  'connected-apps': 'connectedApps.title',
   mymoney: 'myMoney.title',
   'mymoney/import': 'myMoney.tabImport',
   'mymoney/categories': 'myMoney.tabCategories',

@@ -39,7 +39,10 @@ export class CustomErrorHandler implements ErrorHandler {
       this.translate.instant('auth.sessionExpiredTitle'),
       this.translate.instant('auth.sessionExpired')
     );
-    this.router.navigate(['/login']).then(() => {
+    // Vuelve a la misma pantalla después del login (ej. el consentimiento de Claude, #291), como authGuard
+    const currentUrl = this.router.url;
+    const queryParams = currentUrl && currentUrl !== '/' && !currentUrl.startsWith('/login') ? { returnUrl: currentUrl } : {};
+    this.router.navigate(['/login'], { queryParams }).then(() => {
       this.handlingSessionExpiry = false;
     });
   }
@@ -78,7 +81,8 @@ export class CustomErrorHandler implements ErrorHandler {
             additionalMessage = error.message;
           }
 
-          this.alertService.showError(additionalMessage);
+          // El API a veces manda una clave de traducción (ej. connectedApps.notFound); instant devuelve el texto tal cual si no lo es
+          this.alertService.showError(additionalMessage ? this.translate.instant(additionalMessage) : additionalMessage);
         }
       }
     } else {

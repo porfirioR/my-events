@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { OAuthConsentApiModel, OAuthConsentDecisionApiModel, OAuthConsentDecisionApiRequest } from '../../models/api/oauth';
+import { OAuthConnectionApiModel, OAuthConsentApiModel, OAuthConsentDecisionApiModel, OAuthConsentDecisionApiRequest } from '../../models/api/oauth';
 
-// Pantalla de consentimiento del conector de Claude (#236)
+// Conector de Claude: pantalla de consentimiento (#236) y aplicaciones conectadas (#291)
 @Injectable({ providedIn: 'root' })
 export class OAuthApiService {
   private readonly section = 'oauth';
@@ -16,4 +16,10 @@ export class OAuthApiService {
 
   decideConsent = (request: OAuthConsentDecisionApiRequest): Observable<OAuthConsentDecisionApiModel> =>
     this.httpClient.post<OAuthConsentDecisionApiModel>(`${this.section}/consent`, request);
+
+  getConnections = (): Observable<OAuthConnectionApiModel[]> =>
+    this.httpClient.get<OAuthConnectionApiModel[]>(`${this.section}/connections`);
+
+  revokeConnection = (id: number): Observable<void> =>
+    this.httpClient.delete<void>(`${this.section}/connections/${id}`);
 }
