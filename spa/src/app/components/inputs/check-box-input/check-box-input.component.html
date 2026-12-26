@@ -1,10 +1,10 @@
 <fieldset class="form-control" [class.mb-4]="!compact">
-  <label class="label cursor-pointer justify-start gap-2">
+  <label class="label cursor-pointer justify-start gap-2 whitespace-normal">
     <input
       type="checkbox"
       [formControl]="$any(ngControl).control"
-      class="checkbox checkbox-primary"
+      class="checkbox checkbox-primary shrink-0"
     />
-    <span class="label-text">{{label}}</span> 
+    <span class="label-text">{{label}}</span>
   </label>
 </fieldset>

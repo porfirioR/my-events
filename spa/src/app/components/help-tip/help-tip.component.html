@@ -1,9 +1,15 @@
-<span class="tooltip tooltip-{{ position() }} inline-flex align-middle font-normal normal-case"
-  [class.tooltip-open]="isOpen()" [attr.data-tip]="text() | translate">
-  <button type="button"
+<span class="inline-flex align-middle font-normal normal-case">
+  <button #button type="button"
     class="inline-grid place-items-center w-4 h-4 rounded-full text-base-content/40 hover:text-primary focus-visible:text-primary focus-visible:outline-2 focus-visible:outline-primary cursor-help"
-    [attr.aria-label]="text() | translate" [attr.aria-expanded]="isOpen()"
-    (click)="toggle($event)" (blur)="close()" (keydown.escape)="close()">
+    [attr.aria-label]="text() | translate" [attr.aria-describedby]="bubble() ? id : null"
+    (mouseenter)="show()" (mouseleave)="hide()" (focus)="show()" (blur)="hide()" (click)="onClick($event)" (keydown.escape)="hide()">
     <i class="fas fa-circle-info text-xs" aria-hidden="true"></i>
   </button>
+  @if (bubble(); as b) {
+    <span role="tooltip" [id]="id"
+      class="fixed z-[100] rounded-lg bg-neutral text-neutral-content text-xs leading-snug text-left whitespace-normal px-3 py-2 shadow-lg pointer-events-none"
+      [style.top.px]="b.top" [style.left.px]="b.left" [style.width.px]="b.width" [style.transform]="b.above ? 'translateY(-100%)' : null">
+      {{ text() | translate }}
+    </span>
+  }
 </span>

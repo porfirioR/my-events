@@ -102,6 +102,22 @@ describe('DashboardManagerService (conector de Claude, #300)', () => {
       expect(cda).toMatchObject({ estimatedYield: 900_000, payoutDate: '2026-11-20', payoutAmount: 10_850_000, actualYield: 850_000, payoutAccountName: 'Caja de ahorro' });
     });
 
+    it('un ahorro cobrado antes de tiempo mide la ganancia contra lo aportado, no contra la meta (#305)', async () => {
+      access.goals.getAll.mockResolvedValue([
+        goal({ id: 4, name: 'Aho 3', progressionTypeId: ProgressionType.Scheduled, statusId: 5, currentAmount: '2100000' as never, targetAmount: 4_300_000,
+          baseAmount: 350_000, numberOfInstallments: 12, annualRatePercentage: 8, payoutDate: date('2026-11-11'), payoutAmount: 2_119_641 }),
+        goal({ id: 5, name: 'Rueda', progressionTypeId: ProgressionType.Rotating, statusId: 5, currentAmount: 2_756_000, targetAmount: 2_756_000,
+          baseAmount: 106_000, numberOfInstallments: 26, payoutDate: date('2026-12-23'), payoutAmount: 2_756_000 }),
+      ]);
+      access.installments.getByGoalIds.mockResolvedValue([]);
+
+      const [early, rotating] = (await service.getSavingsOverview(10, TODAY)).goals;
+
+      expect(early.actualYield).toBe(19_641);
+      // Sin tasa no hay interés esperado, pero el cobro igual se compara con lo aportado
+      expect(rotating).toMatchObject({ estimatedYield: null, actualYield: 0 });
+    });
+
     it('los totales solo suman las metas que todavía tienen plata', async () => {
       const { totals } = await service.getSavingsOverview(10, TODAY);
 

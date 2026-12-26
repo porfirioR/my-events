@@ -482,7 +482,7 @@ export class DashboardManagerService {
       const overdue = pending.filter(i => i.dueDate !== null && i.dueDate < today);
       const currentAmount = Number(goal.currentAmount);
       const targetAmount = Number(goal.targetAmount);
-      const { principal, estimatedYield } = this.estimateSavingsYield(goal);
+      const estimatedYield = this.estimateSavingsYield(goal);
       const payoutAmount = goal.payoutAmount === null ? null : Number(goal.payoutAmount);
 
       return new SavingsOverviewGoalModel(
@@ -505,7 +505,7 @@ export class DashboardManagerService {
         estimatedYield,
         this.toDateKey(goal.payoutDate),
         payoutAmount,
-        payoutAmount !== null && principal !== null ? payoutAmount - principal : null,
+        payoutAmount !== null ? payoutAmount - this.savedBeforePayout(goal) : null,
         goal.payoutAccountId ? accountNames.get(goal.payoutAccountId) ?? null : null,
         goal.plannedDestination,
       );
@@ -606,19 +606,23 @@ export class DashboardManagerService {
   };
 
   // Intereses esperados como en el detalle del ahorro del SPA: programado = meta − cuota × cuotas;
-  // plazo fijo y CDA = meta − capital. principal es lo aportado, para comparar con el cobro real.
-  private estimateSavingsYield = (goal: SavingsGoalAccessModel): { principal: number | null; estimatedYield: number | null } => {
+  // plazo fijo y CDA = meta − capital.
+  private estimateSavingsYield = (goal: SavingsGoalAccessModel): number | null => {
     const base = goal.baseAmount === null ? null : Number(goal.baseAmount);
     const count = goal.numberOfInstallments;
-    if (!base || !goal.annualRatePercentage) return { principal: null, estimatedYield: null };
-    if (goal.progressionTypeId === ProgressionType.Scheduled && count) {
-      return { principal: base * count, estimatedYield: Number(goal.targetAmount) - base * count };
-    }
-    if (goal.progressionTypeId === ProgressionType.FixedDeposit || goal.progressionTypeId === ProgressionType.CDA) {
-      return { principal: base, estimatedYield: Number(goal.targetAmount) - base };
-    }
-    return { principal: null, estimatedYield: null };
+    if (!base || !goal.annualRatePercentage) return null;
+    if (goal.progressionTypeId === ProgressionType.Scheduled && count) return Number(goal.targetAmount) - base * count;
+    if (this.isLumpSum(goal)) return Number(goal.targetAmount) - base;
+    return null;
   };
+
+  // Lo ahorrado contra lo que se mide el cobro, como en el detalle del SPA: el capital en plazo fijo/CDA y lo
+  // aportado de verdad en el resto. Un ahorro programado cobrado antes de tiempo no llegó a la meta (#305).
+  private savedBeforePayout = (goal: SavingsGoalAccessModel): number =>
+    this.isLumpSum(goal) && goal.baseAmount !== null ? Number(goal.baseAmount) : Number(goal.currentAmount);
+
+  private isLumpSum = (goal: SavingsGoalAccessModel): boolean =>
+    goal.progressionTypeId === ProgressionType.FixedDeposit || goal.progressionTypeId === ProgressionType.CDA;
 
   // Movimientos, mapeos y patrones de MyMoney en el formato del helper de flujo de caja (#234)
   private toCashflowInputs = (
