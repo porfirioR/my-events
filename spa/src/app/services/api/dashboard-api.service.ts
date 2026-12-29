@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { DashboardSummaryApiModel } from '../../models/api/dashboard/dashboard-summary-api.model';
 import { NetWorthSummaryApiModel } from '../../models/api/dashboard/net-worth-summary-api.model';
+import { CashFlowForecastApiModel } from '../../models/api/dashboard/cash-flow-forecast-api.model';
 import { NetWorthHistoryApiModel } from '../../models/api/dashboard/net-worth-history-api.model';
 import { MaturityCalendarApiModel } from '../../models/api/dashboard/maturity-calendar-api.model';
 import { DebtsOverviewApiModel } from '../../models/api/dashboard/debts-overview-api.model';
@@ -17,8 +18,13 @@ export class DashboardApiService {
   getSummary = (): Observable<DashboardSummaryApiModel> =>
     this.httpClient.get<DashboardSummaryApiModel>(`${this.section}/summary`);
 
-  getNetWorth = (): Observable<NetWorthSummaryApiModel> =>
-    this.httpClient.get<NetWorthSummaryApiModel>(`${this.section}/net-worth`);
+  // today = fecha local: los bienes (#308) se valúan a ese día
+  getNetWorth = (today: string): Observable<NetWorthSummaryApiModel> =>
+    this.httpClient.get<NetWorthSummaryApiModel>(`${this.section}/net-worth`, { params: { today } });
+
+  // Proyección de lo disponible (#307): months meses desde el de today
+  getCashFlowForecast = (today: string, months: number): Observable<CashFlowForecastApiModel> =>
+    this.httpClient.get<CashFlowForecastApiModel>(`${this.section}/cash-flow-forecast`, { params: { today, months } });
 
   // Evolución mes a mes (#229): los últimos months meses hasta el de today
   getNetWorthHistory = (today: string, months: number): Observable<NetWorthHistoryApiModel> =>

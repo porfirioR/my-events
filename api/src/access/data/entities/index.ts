@@ -36,3 +36,4 @@ export { MyMoneyDescriptionRuleEntity } from './mymoney-description-rule.entity'
 export { ImportedMovementEntity } from './imported-movement.entity';
 export { ImportedMovementLinkEntity } from './imported-movement-link.entity';
 export { OAuthClientEntity, OAuthAuthorizationCodeEntity, OAuthGrantEntity, OAuthRefreshTokenEntity } from './oauth.entity';
+export { AssetEntity } from './asset.entity';

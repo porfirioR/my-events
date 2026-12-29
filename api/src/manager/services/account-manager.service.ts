@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { FrozenFundsHelper } from '../../utility/helpers/frozen-funds.helper';
 import { ACCOUNT_TOKENS, FINANCIAL_INSTITUTION_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { IFinancialInstitutionAccessService } from '../../access/contract/financial-institutions';
 import {
@@ -76,6 +77,21 @@ export class AccountManagerService {
     );
     const account = await this.accountAccessService.update(accessRequest);
     return this.getAccountById(account.id, request.userId);
+  };
+
+  // Marca la plata de la cuenta como retenida en una entidad intervenida desde frozenSince (#316),
+  // o la libera con null. Liberar siempre se puede; retener solo si la entidad es banco o cooperativa
+  public setAccountFrozen = async (id: number, userId: number, frozenSince: string | null): Promise<AccountModel> => {
+    const account = await this.accountAccessService.getById(id, userId);
+    if (frozenSince !== null) {
+      if (!FrozenFundsHelper.isValidDate(frozenSince)) throw new BadRequestException(`Invalid date "${frozenSince}", expected YYYY-MM-DD`);
+      const institution = await this.financialInstitutionAccessService.getById(account.institutionId, userId);
+      if (!FrozenFundsHelper.canFreeze(institution.type)) {
+        throw new BadRequestException('Only accounts at a bank or cooperative can be marked as frozen');
+      }
+    }
+    await this.accountAccessService.setFrozen(id, userId, frozenSince);
+    return this.getAccountById(id, userId);
   };
 
   public deleteAccount = async (id: number, userId: number): Promise<void> => {
@@ -181,6 +197,7 @@ export class AccountManagerService {
       account.notes,
       latest?.balance ?? null,
       latest?.snapshotDate ?? null,
+      account.frozenSince,
     );
 
   private mapSnapshotToModel = (snapshot: AccountBalanceSnapshotAccessModel): AccountBalanceSnapshotModel =>

@@ -1,5 +1,7 @@
 import { NetWorthLiquidity } from '../enums';
+import { AssetValueHelper, AssetValueInput } from './asset-value.helper';
 import { NetWorthCalculatorHelper } from './net-worth-calculator.helper';
+import { FrozenFundsHelper } from './frozen-funds.helper';
 
 // Estados que nunca suman al historial: ahorro cancelado (4), préstamo cancelado (4)
 const SAVINGS_STATUS_CANCELLED = 4;
@@ -14,6 +16,8 @@ export interface NetWorthHistoryAccountInput {
   name: string;
   institutionId: number;
   currencyId: number;
+  // Retenida desde esa fecha (#316): los meses anteriores la suman, desde ese mes no
+  frozenSince?: string | null;
 }
 
 export interface NetWorthHistorySnapshotInput {
@@ -30,6 +34,7 @@ export interface NetWorthHistorySavingsInput {
   progressionTypeId: number;
   statusId: number;
   payoutDate: string | null; // 'YYYY-MM-DD'; un ahorro cobrado deja de sumar desde ese día
+  frozenSince?: string | null; // retenido desde esa fecha (#316)
 }
 
 export interface NetWorthHistoryDepositInput {
@@ -56,6 +61,13 @@ export interface NetWorthHistoryPaidInstallmentInput {
   principalAmount: number;
 }
 
+// Bien no financiero (#308): cada mes vale lo que corresponde a esa fecha
+export interface NetWorthHistoryAssetInput extends AssetValueInput {
+  id: number;
+  name: string;
+  currencyId: number;
+}
+
 export interface NetWorthHistoryInput {
   months: string[]; // 'YYYY-MM', ascendente
   today: string;    // 'YYYY-MM-DD': el mes actual se corta hoy, no a fin de mes
@@ -65,6 +77,7 @@ export interface NetWorthHistoryInput {
   deposits: NetWorthHistoryDepositInput[];
   loans: NetWorthHistoryLoanInput[];
   paidInstallments: NetWorthHistoryPaidInstallmentInput[];
+  assets?: NetWorthHistoryAssetInput[];
 }
 
 export interface NetWorthHistoryPointResult {
@@ -86,14 +99,17 @@ export class NetWorthHistoryHelper {
    * - cuentas: el último snapshot cargado hasta ese mes (si no hay ninguno todavía, no suman)
    * - ahorros: depósitos menos retiros hasta esa fecha; los cobrados dejan de sumar desde el cobro
    * - préstamos: capital menos el capital de las cuotas pagadas hasta esa fecha, desde el inicio del préstamo
+   * - bienes (#308): su valor a esa fecha, desde la compra y hasta la venta
+   * - plata retenida (#316): deja de sumar desde el mes en que quedó retenida
    */
   static build(input: NetWorthHistoryInput): NetWorthHistoryCurrencyResult[] {
     const perMonth = input.months.map(month => {
       const cutoff = NetWorthHistoryHelper.cutoff(month, input.today);
       const currencies = NetWorthCalculatorHelper.calculate({
-        accounts: NetWorthHistoryHelper.accountsAt(input, `${month}-01`),
+        accounts: NetWorthHistoryHelper.accountsAt(input, `${month}-01`, cutoff),
         savings: NetWorthHistoryHelper.savingsAt(input, cutoff),
         loans: NetWorthHistoryHelper.loansAt(input, cutoff),
+        assets: NetWorthHistoryHelper.assetsAt(input, cutoff),
       });
       return { month, currencies };
     });
@@ -130,13 +146,15 @@ export class NetWorthHistoryHelper {
     return new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
   }
 
-  private static accountsAt(input: NetWorthHistoryInput, monthStart: string) {
+  private static accountsAt(input: NetWorthHistoryInput, monthStart: string, cutoff: string) {
     return input.accounts.flatMap(account => {
       const latest = input.snapshots
         .filter(s => s.accountId === account.id && s.snapshotDate <= monthStart)
         .sort((a, b) => a.snapshotDate.localeCompare(b.snapshotDate))
         .at(-1);
-      return latest ? [{ ...account, balance: Number(latest.balance) }] : [];
+      if (!latest) return [];
+      const frozenSince = FrozenFundsHelper.isFrozenAt(account.frozenSince, cutoff) ? account.frozenSince : null;
+      return [{ ...account, balance: Number(latest.balance), frozenSince }];
     });
   }
 
@@ -157,7 +175,15 @@ export class NetWorthHistoryHelper {
           .reduce((sum, d) => sum + (d.movementType === MOVEMENT_WITHDRAWAL ? -1 : 1) * Number(d.amount), 0),
         expectedEndDate: null,
         payoutDate: null,
+        frozenSince: FrozenFundsHelper.isFrozenAt(goal.frozenSince, cutoff) ? goal.frozenSince : null,
       }));
+  }
+
+  private static assetsAt(input: NetWorthHistoryInput, cutoff: string) {
+    return (input.assets ?? []).flatMap(asset => {
+      const value = AssetValueHelper.valueAt(asset, cutoff);
+      return value === null ? [] : [{ id: asset.id, name: asset.name, currencyId: asset.currencyId, value }];
+    });
   }
 
   private static loansAt(input: NetWorthHistoryInput, cutoff: string) {

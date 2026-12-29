@@ -86,6 +86,23 @@ export class AccountAccessService extends BaseAccessService implements IAccountA
     return this.mapEntityToModel(data);
   };
 
+  // Plata retenida en una entidad intervenida (#316)
+  public setFrozen = async (id: number, userId: number, frozenSince: string | null): Promise<AccountAccessModel> => {
+    const { data, error } = await this.dbContext
+      .from(TableEnum.Accounts)
+      .update({ frozensince: frozenSince, dateupdated: new Date().toISOString() })
+      .eq(DatabaseColumns.EntityId, id)
+      .eq(DatabaseColumns.UserId, userId)
+      .select()
+      .single<AccountEntity>();
+
+    if (error) {
+      if (error.code === 'PGRST116') throw new NotFoundException(`Account with id ${id} not found`);
+      throw new InternalServerErrorException(error.message);
+    }
+    return this.mapEntityToModel(data);
+  };
+
   // Los snapshots de la cuenta se borran en cascada
   public delete = async (id: number, userId: number): Promise<void> => {
     const { data, error } = await this.dbContext
@@ -115,5 +132,6 @@ export class AccountAccessService extends BaseAccessService implements IAccountA
       entity.type,
       entity.isactive,
       entity.notes,
+      entity.frozensince ?? null,
     );
 }

@@ -44,6 +44,7 @@ export enum TableEnum {
   Accounts = 'accounts',
   AccountBalanceSnapshots = 'accountbalancesnapshots',
   UserFinancialSettings = 'userfinancialsettings',
+  Assets = 'assets',
 
   // ===== MYMONEY IMPORT TABLES =====
   MyMoneyCategoryMappings = 'mymoneycategorymappings',

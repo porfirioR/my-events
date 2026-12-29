@@ -26,4 +26,7 @@ export class SavingsGoalEntity {
     public planneddestination?: string | null,
     public payoutaccountid?: number | null,
   ) {}
+
+  // Desde cuándo está retenido en una entidad intervenida (#316); null = no retenido. No se manda al crear
+  public frozensince?: string | null
 }

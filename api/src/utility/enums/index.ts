@@ -20,3 +20,6 @@ export { NetWorthItemType } from './net-worth-item-type.enum';
 export { MaturityEventType } from './maturity-event-type.enum';
 export { MyMoneyMovementTypeEnum } from './mymoney-movement-type.enum';
 export { MyMoneyCategoryKind } from './mymoney-category-kind.enum';
+export { AssetType } from './asset-type.enum';
+export { AssetValuationMethod } from './asset-valuation-method.enum';
+export { CashFlowEventType } from './cash-flow-event-type.enum';

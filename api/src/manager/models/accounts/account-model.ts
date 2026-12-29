@@ -11,5 +11,7 @@ export class AccountModel {
     // Saldo actual = último snapshot; null si todavía no se cargó ningún mes
     public readonly currentBalance: number | null,
     public readonly lastSnapshotDate: string | null,
+    // Desde cuándo está retenida en una entidad intervenida (#316, 'YYYY-MM-DD'); null = no retenida
+    public readonly frozenSince: string | null = null,
   ) {}
 }

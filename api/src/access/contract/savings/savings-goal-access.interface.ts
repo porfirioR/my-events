@@ -69,6 +69,9 @@ export interface ISavingsGoalAccessService {
 
   markAsWithdrawn(id: number, userId: number, payoutAmount: number | null, payoutDate: Date, payoutAccountId: number | null): Promise<SavingsGoalAccessModel>;
 
+  // Plata retenida en una entidad intervenida (#316)
+  setFrozen(id: number, userId: number, frozenSince: string | null): Promise<SavingsGoalAccessModel>;
+
   /**
    * Elimina un objetivo de ahorro
    * @param id - ID del objetivo

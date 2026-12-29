@@ -20,6 +20,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   loans: 'common.loans',
   travels: 'common.travels',
   accounts: 'common.accounts',
+  assets: 'common.assets',
+  'cash-flow-forecast': 'cashFlowForecast.title',
   maturities: 'maturities.title',
   debts: 'debts.title',
   'oauth/consent': 'oauthConsent.title',

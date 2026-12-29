@@ -1,0 +1,294 @@
+<section aria-labelledby="cash-flow-forecast-heading"
+  [ngClass]="isSummary() ? 'bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5' : ''">
+
+  <!-- Cabecera -->
+  @if (isSummary()) {
+    <header class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="cash-flow-forecast-heading" class="text-base font-semibold text-base-content flex items-center gap-2">
+          <i class="fas fa-chart-column text-cyan-500" aria-hidden="true"></i>
+          {{ 'cashFlowForecast.title' | translate }}
+          <app-help-tip text="glossary.terms.cashFlowForecast.definition" position="bottom" />
+        </h2>
+        <p class="text-xs text-base-content/60 mt-1">{{ 'cashFlowForecast.summarySubtitle' | translate }}</p>
+      </div>
+      <a class="btn btn-sm btn-ghost shrink-0" routerLink="/cash-flow-forecast">
+        {{ 'cashFlowForecast.seeDetail' | translate }}<i class="fas fa-arrow-right ml-1" aria-hidden="true"></i>
+      </a>
+    </header>
+  } @else {
+    <header class="pb-4 border-b border-base-300 dark:border-base-100">
+      <h2 id="cash-flow-forecast-heading" class="text-xl font-semibold text-base-content flex items-center gap-2">
+        <i class="fas fa-chart-column text-cyan-500" aria-hidden="true"></i>
+        {{ 'cashFlowForecast.title' | translate }}
+        <app-help-tip text="glossary.terms.cashFlowForecast.definition" position="bottom" />
+      </h2>
+      <p class="text-sm text-base-content/60 mt-1">{{ 'cashFlowForecast.subtitle' | translate }}</p>
+    </header>
+  }
+
+  @if (isLoading()) {
+    <div class="skeleton h-56 w-full rounded-xl" [ngClass]="isSummary() ? 'mt-5' : 'mt-6'"></div>
+  } @else if (hasError()) {
+    <div class="flex flex-wrap items-center gap-3 text-sm text-error" [ngClass]="isSummary() ? 'mt-5' : 'py-6'">
+      <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{ 'cashFlowForecast.loadError' | translate }}</span>
+      <button type="button" class="btn btn-sm btn-ghost" (click)="reload()">
+        <i class="fas fa-rotate-right mr-1" aria-hidden="true"></i>{{ 'netWorth.retry' | translate }}
+      </button>
+    </div>
+  } @else if (forecast(); as f) {
+    <div [ngClass]="isSummary() ? 'mt-4' : 'py-6'">
+
+      <!-- Lectura rápida -->
+      @if (headline(); as h) {
+        <p class="flex items-start gap-2 text-sm font-medium" [ngClass]="headlineView()!.text" role="status">
+          <i class="fas mt-0.5" [ngClass]="headlineView()!.icon" aria-hidden="true"></i>
+          <span class="text-base-content">{{ h.text }}</span>
+        </p>
+      }
+
+      <!-- Avisos: de dónde salen los números y qué no se proyecta -->
+      <div class="flex flex-col gap-2 mt-3">
+        @if (f.staleBalances) {
+          <a role="alert" class="alert alert-warning alert-soft text-sm py-2" routerLink="/accounts/balances">
+            <i class="fas fa-calendar-xmark" aria-hidden="true"></i>
+            <span>
+              {{ (f.balanceDate ? 'cashFlowForecast.staleBalances' : 'cashFlowForecast.noBalances') | translate: { month: f.balanceDate ? formatMonth(f.balanceDate.slice(0, 7), 'long') : '' } }}
+            </span>
+          </a>
+        }
+        @if (f.overdueDebtCount > 0) {
+          <a role="alert" class="alert alert-error alert-soft text-sm py-2" routerLink="/debts">
+            <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+            <span>{{ 'cashFlowForecast.overdueDebts' | translate: { count: f.overdueDebtCount, amount: formatCurrency(f.overdueDebtAmount) } }}</span>
+          </a>
+        }
+        @if (f.source === 'none') {
+          <a role="note" class="alert alert-info alert-soft text-sm py-2" routerLink="/financial-settings">
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            <span>{{ 'cashFlowForecast.sourceNone' | translate }}</span>
+          </a>
+        } @else if (!isSummary()) {
+          <p class="text-xs text-base-content/60 flex items-start gap-1.5">
+            <i class="fas fa-circle-info mt-0.5" aria-hidden="true"></i>
+            <span>
+              {{ (f.source === 'imported' ? 'cashFlowForecast.sourceImported' : 'cashFlowForecast.sourceManual') | translate: { income: formatCurrency(f.monthlyIncome ?? 0), spending: formatCurrency(f.monthlySpending ?? 0) } }}
+            </span>
+          </p>
+        }
+      </div>
+
+      @if (months().length > 0) {
+        <!-- Leyenda: cada estado con ícono y texto -->
+        <ul class="flex flex-wrap gap-x-5 gap-y-1 mt-4 text-xs text-base-content/70" role="list">
+          @for (s of statuses; track s.status) {
+            <li class="flex items-center gap-1.5">
+              <span class="swatch {{ s.fill }}" aria-hidden="true"></span>
+              <i class="fas {{ s.icon }} {{ s.text }}" aria-hidden="true"></i>{{ s.label | translate }}
+            </li>
+          }
+          @if (cushionLine() !== null) {
+            <li class="flex items-center gap-1.5">
+              <span class="cushion-legend" aria-hidden="true"></span>
+              {{ 'cashFlowForecast.cushionLine' | translate: { months: f.cushionYellowMonths } }}
+            </li>
+          }
+        </ul>
+
+        <!-- Gráfico: lo disponible al cierre de cada mes -->
+        <div #plot class="relative mt-2 select-none">
+          @if (width() > 0) {
+            <svg [attr.width]="width()" [attr.height]="height" class="block outline-none rounded-lg focus-visible:ring-2 focus-visible:ring-primary"
+              role="img" [attr.aria-label]="summary()" tabindex="0"
+              (pointermove)="onPointerMove($event)" (pointerleave)="onPointerLeave()" (keydown)="onKeydown($event)" (blur)="onPointerLeave()">
+
+              @for (tick of yTicks(); track tick) {
+                <line class="grid-line" [class.zero-line]="tick === 0"
+                  [attr.x1]="margin.left" [attr.x2]="width() - margin.right" [attr.y1]="y(tick)" [attr.y2]="y(tick)" />
+                <text class="axis-label" text-anchor="end" dominant-baseline="middle" [attr.x]="margin.left - 8" [attr.y]="y(tick)">
+                  {{ formatAxis(tick) }}
+                </text>
+              }
+
+              @for (l of xLabels(); track l.index) {
+                <text class="axis-label" text-anchor="middle" [attr.x]="l.x" [attr.y]="height - 8">{{ l.label }}</text>
+              }
+
+              @for (b of bars(); track b.month.month) {
+                <path class="{{ b.fill }}" [class.bar-dimmed]="hoverIndex() !== null && hoverIndex() !== b.index" [attr.d]="b.d" />
+              }
+
+              <!-- El cero encima de las barras para que se vea dónde empieza lo negativo -->
+              <line class="grid-line zero-line" [attr.x1]="margin.left" [attr.x2]="width() - margin.right" [attr.y1]="y(0)" [attr.y2]="y(0)" />
+
+              @if (cushionLine(); as cushion) {
+                <line class="cushion-line" [attr.x1]="margin.left" [attr.x2]="width() - margin.right" [attr.y1]="y(cushion)" [attr.y2]="y(cushion)" />
+              }
+            </svg>
+
+            @if (hovered(); as h) {
+              <div class="absolute top-2 pointer-events-none rounded-lg border border-base-300 bg-base-100 shadow-md px-3 py-2 text-xs min-w-52"
+                [style.left.px]="h.alignRight ? null : h.x + 16"
+                [style.right.px]="h.alignRight ? width() - h.x + 16 : null"
+                role="status">
+                <p class="font-semibold text-base-content mb-1 capitalize">{{ h.label }}</p>
+                <dl class="space-y-0.5">
+                  <div class="flex justify-between gap-3">
+                    <dt class="text-base-content/70">{{ 'cashFlowForecast.income' | translate }}</dt>
+                    <dd class="tabular-nums text-base-content">+{{ formatCurrency(h.month.income) }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-3">
+                    <dt class="text-base-content/70">{{ 'cashFlowForecast.spending' | translate }}</dt>
+                    <dd class="tabular-nums text-base-content">−{{ formatCurrency(h.month.spending) }}</dd>
+                  </div>
+                  @if (h.month.debtPayments > 0) {
+                    <div class="flex justify-between gap-3">
+                      <dt class="text-base-content/70">{{ 'cashFlowForecast.debtPayments' | translate }}</dt>
+                      <dd class="tabular-nums text-base-content">−{{ formatCurrency(h.month.debtPayments) }}</dd>
+                    </div>
+                  }
+                  @if (h.month.savingsContributions > 0) {
+                    <div class="flex justify-between gap-3">
+                      <dt class="text-base-content/70">{{ 'cashFlowForecast.savingsContributions' | translate }}</dt>
+                      <dd class="tabular-nums text-base-content">−{{ formatCurrency(h.month.savingsContributions) }}</dd>
+                    </div>
+                  }
+                  @if (h.month.inflows > 0) {
+                    <div class="flex justify-between gap-3">
+                      <dt class="text-base-content/70">{{ 'cashFlowForecast.inflows' | translate }}</dt>
+                      <dd class="tabular-nums text-base-content">+{{ formatCurrency(h.month.inflows) }}</dd>
+                    </div>
+                  }
+                  <div class="flex justify-between gap-3 border-t border-base-300 pt-1 mt-1">
+                    <dt class="font-medium text-base-content">{{ 'cashFlowForecast.closing' | translate }}</dt>
+                    <dd class="tabular-nums font-semibold" [class.text-error]="h.month.closing < 0">{{ formatCurrency(h.month.closing) }}</dd>
+                  </div>
+                </dl>
+                <p class="mt-1 flex items-center gap-1" [ngClass]="h.status.text">
+                  <i class="fas {{ h.status.icon }}" aria-hidden="true"></i>
+                  <span class="text-base-content/80">{{ h.status.label | translate }}</span>
+                </p>
+              </div>
+            }
+          }
+        </div>
+
+        @if (isSummary()) {
+          <div class="flex justify-end mt-2">
+            <button type="button" class="btn btn-xs btn-ghost" (click)="toggleTable()" [attr.aria-expanded]="showTable()">
+              <i class="fas fa-table mr-1" aria-hidden="true"></i>
+              {{ (showTable() ? 'netWorthHistory.hideTable' : 'netWorthHistory.showTable') | translate }}
+            </button>
+          </div>
+
+          @if (showTable()) {
+            <div class="overflow-x-auto mt-2 rounded-xl border border-base-300/60">
+              <table class="table table-sm w-full">
+                <thead>
+                  <tr>
+                    <th>{{ 'netWorthHistory.month' | translate }}</th>
+                    <th class="text-right">{{ 'cashFlowForecast.closing' | translate }}</th>
+                    <th>{{ 'cashFlowForecast.status' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of months(); track m.month) {
+                    <tr>
+                      <td class="capitalize whitespace-nowrap">{{ formatMonth(m.month, 'long') }}</td>
+                      <td class="text-right tabular-nums" [class.text-error]="m.closing < 0">{{ formatCurrency(m.closing) }}</td>
+                      <td class="whitespace-nowrap">
+                        <i class="fas {{ statusView(m.status).icon }} {{ statusView(m.status).text }} mr-1" aria-hidden="true"></i>{{ statusView(m.status).label | translate }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else {
+          <!-- Detalle mes a mes: cómo se llega al saldo final y qué movimientos lo explican -->
+          <h3 class="text-sm font-semibold text-base-content/70 mt-8 mb-3">{{ 'cashFlowForecast.monthByMonth' | translate }}</h3>
+          <ul class="space-y-3" role="list">
+            @for (m of months(); track m.month) {
+              @let expanded = expandedMonths().has(m.month);
+              @let s = statusView(m.status);
+              <li class="bg-base-100 border border-base-300/60 shadow-sm rounded-xl">
+                <button type="button" class="w-full flex items-center gap-3 p-4 text-left" (click)="toggleMonth(m.month)" [attr.aria-expanded]="expanded">
+                  <i class="fas fa-chevron-right text-xs text-base-content/50 transition-transform" [class.rotate-90]="expanded" aria-hidden="true"></i>
+                  <span class="flex-1 font-medium text-base-content capitalize">{{ formatMonth(m.month, 'long') }}</span>
+                  @if (m.events.length > 0) {
+                    <span class="text-xs text-base-content/60 hidden sm:inline">{{ 'cashFlowForecast.movements' | translate: { count: m.events.length } }}</span>
+                  }
+                  <span class="badge badge-sm badge-soft gap-1" [ngClass]="s.badge">
+                    <i class="fas {{ s.icon }}" aria-hidden="true"></i>{{ s.label | translate }}
+                  </span>
+                  <span class="font-bold tabular-nums text-right min-w-32" [class.text-error]="m.closing < 0">{{ formatCurrency(m.closing) }}</span>
+                </button>
+
+                @if (expanded) {
+                  <div class="px-4 pb-4 grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-base-300/60 pt-4">
+                    <dl class="text-sm space-y-1">
+                      <div class="flex justify-between gap-3">
+                        <dt class="text-base-content/70">{{ 'cashFlowForecast.opening' | translate }}</dt>
+                        <dd class="tabular-nums">{{ formatCurrency(m.opening) }}</dd>
+                      </div>
+                      <div class="flex justify-between gap-3">
+                        <dt class="text-base-content/70">{{ 'cashFlowForecast.income' | translate }}</dt>
+                        <dd class="tabular-nums text-success">+{{ formatCurrency(m.income) }}</dd>
+                      </div>
+                      <div class="flex justify-between gap-3">
+                        <dt class="text-base-content/70">{{ 'cashFlowForecast.spending' | translate }}</dt>
+                        <dd class="tabular-nums">−{{ formatCurrency(m.spending) }}</dd>
+                      </div>
+                      <div class="flex justify-between gap-3">
+                        <dt class="text-base-content/70">{{ 'cashFlowForecast.debtPayments' | translate }}</dt>
+                        <dd class="tabular-nums">−{{ formatCurrency(m.debtPayments) }}</dd>
+                      </div>
+                      <div class="flex justify-between gap-3">
+                        <dt class="text-base-content/70">{{ 'cashFlowForecast.savingsContributions' | translate }}</dt>
+                        <dd class="tabular-nums">−{{ formatCurrency(m.savingsContributions) }}</dd>
+                      </div>
+                      <div class="flex justify-between gap-3">
+                        <dt class="text-base-content/70">{{ 'cashFlowForecast.inflows' | translate }}</dt>
+                        <dd class="tabular-nums text-success">+{{ formatCurrency(m.inflows) }}</dd>
+                      </div>
+                      <div class="flex justify-between gap-3 border-t border-base-300 pt-1 mt-1 font-semibold">
+                        <dt>{{ 'cashFlowForecast.closing' | translate }}</dt>
+                        <dd class="tabular-nums" [class.text-error]="m.closing < 0">{{ formatCurrency(m.closing) }}</dd>
+                      </div>
+                      @if (m.cushionMonths !== null) {
+                        <p class="text-xs text-base-content/60 pt-1">{{ 'cashFlowForecast.cushionMonths' | translate: { months: formatCushion(m.cushionMonths) } }}</p>
+                      }
+                    </dl>
+
+                    <div>
+                      <p class="text-xs font-semibold text-base-content/60 mb-2">{{ 'cashFlowForecast.eventsTitle' | translate }}</p>
+                      @if (m.events.length > 0) {
+                        <ul class="space-y-2 text-sm" role="list">
+                          @for (e of m.events; track $index) {
+                            <li class="flex items-center gap-2">
+                              <i class="fas {{ getEventIcon(e.type) }} w-4 text-center text-base-content/60" aria-hidden="true"></i>
+                              <span class="text-xs text-base-content/60 w-14 shrink-0">{{ formatDay(e.date) }}</span>
+                              <span class="flex-1 min-w-0">
+                                <span class="block truncate text-base-content">{{ e.name }}</span>
+                                <span class="block text-xs text-base-content/60">{{ getEventLabel(e.type) | translate }}</span>
+                              </span>
+                              <span class="tabular-nums" [ngClass]="isOutflow(e) ? 'text-base-content' : 'text-success'">{{ formatSigned(e.amount, isOutflow(e)) }}</span>
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="text-sm text-base-content/60">{{ 'cashFlowForecast.noEvents' | translate }}</p>
+                      }
+                    </div>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      }
+    </div>
+  }
+</section>

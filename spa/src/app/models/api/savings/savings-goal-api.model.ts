@@ -26,4 +26,6 @@ export interface SavingsGoalApiModel {
   paidInstallmentsCount: number;
   // Cuenta donde se acreditó el cobro (null si no se eligió)
   payoutAccountId: number | null;
+  // Retenido en un banco o cooperativa intervenida desde esa fecha (#316); null = no retenido
+  frozenSince: string | null;
 }

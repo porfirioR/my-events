@@ -64,13 +64,13 @@
             <ul class="space-y-4" role="list">
               @for (account of group.accounts; track account.id) {
                 <li class="bg-base-100 border border-base-300/60 shadow-sm rounded-xl p-4 hover:shadow-md transition-colors duration-200 cursor-pointer"
-                    [class.opacity-60]="!account.isActive"
+                    [class.opacity-60]="!account.isActive || !!account.frozenSince"
                     (click)="editAccount(account)">
                   <article class="flex items-start gap-4">
                     <!-- Icon -->
                     <figure class="flex-shrink-0">
                       <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold text-lg shadow-md"
-                        [ngClass]="account.isActive ? 'bg-cyan-500' : 'bg-neutral'">
+                        [ngClass]="account.frozenSince ? 'bg-slate-400' : account.isActive ? 'bg-cyan-500' : 'bg-neutral'">
                         <i [class]="'fas ' + getTypeIcon(account.type)"></i>
                       </div>
                     </figure>
@@ -107,6 +107,17 @@
                                 <i class="fas fa-edit text-primary"></i>{{ 'accounts.edit' | translate }}
                               </button>
                             </li>
+                            @if (account.frozenSince || canFreeze(account)) {
+                              <li>
+                                <button (click)="openFrozen(account)">
+                                  @if (account.frozenSince) {
+                                    <i class="fas fa-unlock text-slate-500" aria-hidden="true"></i>{{ 'frozenFunds.releaseAction' | translate }}
+                                  } @else {
+                                    <i class="fas fa-snowflake text-slate-500" aria-hidden="true"></i>{{ 'frozenFunds.freezeAction' | translate }}
+                                  }
+                                </button>
+                              </li>
+                            }
                             <li><hr class="my-1 border-base-300"></li>
                             <li>
                               <button (click)="deleteAccount(account)">
@@ -127,6 +138,12 @@
                         @if (!account.isActive) {
                           <span class="badge badge-sm badge-soft badge-ghost">
                             {{ 'accounts.inactiveBadge' | translate }}
+                          </span>
+                        }
+
+                        @if (account.frozenSince) {
+                          <span class="badge badge-sm badge-soft gap-1 bg-slate-500/15 text-slate-700 dark:text-slate-300 border-0">
+                            <i class="fas fa-snowflake" aria-hidden="true"></i>{{ 'frozenFunds.badge' | translate: { date: formatDay(account.frozenSince) } }}
                           </span>
                         }
 
@@ -163,3 +180,4 @@
   </article>
 </section>
 <app-confirm-dialog (confirmed)="onConfirmResult($event)" />
+<app-frozen-funds-modal (confirmed)="onFrozenConfirmed($event)" />

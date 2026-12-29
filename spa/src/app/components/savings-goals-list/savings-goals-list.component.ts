@@ -21,6 +21,8 @@ interface MaturityBlock {
 // Valor del filtro para las metas sin entidad (los ids de entidades empiezan en 1)
 const NO_INSTITUTION = 0;
 
+import { LanguageLocales } from '../../constants';
+
 @Component({
   selector: 'app-savings-goals-list',
   templateUrl: './savings-goals-list.component.html',
@@ -99,13 +101,21 @@ export class SavingsGoalsListComponent implements OnInit {
     return id === NO_INSTITUTION ? this.translate.instant('savingsGoals.noInstitution') : this.getFinancialInstitutionName(id);
   });
 
-  // Total de lo ahorrado en las metas filtradas, por moneda: para compararlo con la barra de la entidad en el dashboard
+  // Total de lo ahorrado en las metas filtradas, por moneda: para compararlo con la barra de la entidad en el dashboard.
+  // Lo retenido en una entidad intervenida (#316) no suma, igual que en el dashboard
   protected institutionTotals = computed(() => {
     if (this.filterInstitution() === null) return [];
     const totals = new Map<number, number>();
-    this.goals().forEach(g => totals.set(g.currencyId, (totals.get(g.currencyId) ?? 0) + (g.currentAmount ?? 0)));
+    this.goals().filter(g => !g.frozenSince).forEach(g => totals.set(g.currencyId, (totals.get(g.currencyId) ?? 0) + (g.currentAmount ?? 0)));
     return [...totals.entries()].map(([currencyId, total]) => ({ currencyId, total }));
   });
+
+  // 'YYYY-MM-DD' local → "15 dic 2026"
+  protected formatDay = (date: string): string => {
+    const [year, month, day] = date.split('-').map(Number);
+    const locale = LanguageLocales[this.translate.getCurrentLang()] ?? 'en-US';
+    return new Date(year, month - 1, day).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   ngOnInit(): void {
     this.savingsStore.reloadGoals();

@@ -1,0 +1,179 @@
+<section>
+  <article class="max-w-3xl mx-auto bg-base-100 rounded-xl shadow-lg p-6 border-indigo-500 ring-indigo-500 ring-1">
+    <header class="mb-6">
+      <div class="flex items-center justify-between">
+        <button type="button" class="btn btn-sm btn-ghost btn-circle" [routerLink]="['/assets']" [attr.aria-label]="'upsertAsset.back' | translate">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i>
+        </button>
+        <h1 class="text-xl font-bold leading-tight tracking-tight text-base-content md:text-2xl transition-colors duration-300">
+          {{ isEditMode ? ('upsertAsset.editTitle' | translate) : ('upsertAsset.newTitle' | translate) }}
+        </h1>
+        <button type="button" class="btn btn-ghost btn-sm btn-circle" (click)="cancel()" [attr.aria-label]="'common.close' | translate">
+          <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <form [formGroup]="formGroup" (keydown.enter)="save($event)" (submit)="save()" class="space-y-4">
+
+      <app-text
+        formControlName="name"
+        type="text"
+        [label]="'upsertAsset.name' | translate"
+        id="name"
+        name="name"
+        [description]="'upsertAsset.nameExample' | translate"
+        [disabled]="saving()"
+      />
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <app-select-input
+          formControlName="assetType"
+          id="assetType"
+          [label]="'upsertAsset.type' | translate"
+          name="assetType"
+          [list]="typeList()"
+          [disabled]="saving()"
+        />
+        <app-select-input
+          formControlName="currencyId"
+          id="currency"
+          [label]="'upsertAsset.currency' | translate"
+          name="currency"
+          [list]="currencyList"
+          [disabled]="saving()"
+        />
+      </div>
+
+      <!-- Compra -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <app-date-input
+          formControlName="purchaseDate"
+          [label]="'upsertAsset.purchaseDate' | translate"
+          id="purchaseDate"
+          name="purchaseDate"
+        />
+        <app-text
+          formControlName="purchasePrice"
+          type="number"
+          [label]="'upsertAsset.purchasePrice' | translate"
+          id="purchasePrice"
+          name="purchasePrice"
+          [allowDecimals]="false"
+          [disabled]="saving()"
+        />
+      </div>
+
+      <!-- Cómo se calcula lo que vale hoy -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <app-select-input
+          formControlName="valuationMethod"
+          id="valuationMethod"
+          [label]="'upsertAsset.valuationMethod' | translate"
+          name="valuationMethod"
+          [list]="methodList()"
+          [disabled]="saving()"
+        />
+        @if (method() === valuationMethod.Manual) {
+          <app-text
+            formControlName="currentValue"
+            type="number"
+            [label]="'upsertAsset.currentValue' | translate"
+            id="currentValue"
+            name="currentValue"
+            [description]="'upsertAsset.currentValueHint' | translate"
+            [allowDecimals]="false"
+            [disabled]="saving()"
+          />
+        } @else {
+          <app-text
+            formControlName="annualDepreciationPercentage"
+            type="number"
+            [label]="'upsertAsset.annualDepreciation' | translate"
+            id="annualDepreciationPercentage"
+            name="annualDepreciationPercentage"
+            [description]="'upsertAsset.annualDepreciationHint' | translate"
+            suffix="%"
+            [disabled]="saving()"
+          />
+        }
+      </div>
+
+      <!-- Venta -->
+      <app-check-box-input
+        formControlName="isSold"
+        [label]="'upsertAsset.isSold' | translate"
+      />
+      @if (isSold()) {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <app-date-input
+            formControlName="soldDate"
+            [label]="'upsertAsset.soldDate' | translate"
+            id="soldDate"
+            name="soldDate"
+          />
+          <app-text
+            formControlName="salePrice"
+            type="number"
+            [label]="'upsertAsset.salePrice' | translate"
+            id="salePrice"
+            name="salePrice"
+            [allowDecimals]="false"
+            [disabled]="saving()"
+          />
+        </div>
+        @if (saleBeforePurchase()) {
+          <div role="alert" class="alert alert-error alert-soft text-sm">
+            <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+            <span>{{ 'upsertAsset.saleBeforePurchase' | translate }}</span>
+          </div>
+        }
+      }
+
+      <!-- Vista previa: qué va a sumar al patrimonio -->
+      @if (preview(); as p) {
+        <div role="status" class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4 flex items-start gap-3">
+          <i class="fas fa-scale-balanced text-violet-600 dark:text-violet-300 mt-1" aria-hidden="true"></i>
+          <div class="text-sm">
+            @if (p.sold) {
+              <p class="text-base-content">{{ 'upsertAsset.previewSold' | translate }}</p>
+            } @else {
+              <p class="text-base-content">
+                {{ 'upsertAsset.previewValue' | translate }}
+                <span class="font-bold">{{ formatCurrency(p.value, p.currencyId) }}</span>
+              </p>
+            }
+            @if (p.change !== 0) {
+              <p class="mt-1 font-medium" [ngClass]="p.change < 0 ? 'text-error' : 'text-success'">
+                {{ formatChange(p.change, p.currencyId) }} {{ 'assets.sincePurchase' | translate }}
+              </p>
+            }
+          </div>
+        </div>
+      }
+
+      <app-text-area-input
+        formControlName="notes"
+        [label]="'upsertAsset.notes' | translate"
+        [placeholder]="'upsertAsset.notesPlaceholder' | translate"
+        id="notes"
+        name="notes"
+        [disabled]="saving()"
+      />
+
+      <div class="flex justify-end gap-3 pt-4">
+        <button type="button" class="btn btn-outline btn-primary" (click)="cancel()" [disabled]="saving()">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving() || formGroup.invalid || saleBeforePurchase()">
+          @if (saving()) {
+            <span class="loading loading-spinner loading-sm"></span>
+          } @else {
+            <i class="fas fa-save mr-1" aria-hidden="true"></i>
+          }
+          {{ isEditMode ? ('common.save' | translate) : ('upsertAsset.createAsset' | translate) }}
+        </button>
+      </div>
+    </form>
+  </article>
+</section>

@@ -61,3 +61,40 @@ describe('AccountManagerService.applyMovement', () => {
     expect(upserted().balance).toBe(-1_000);
   });
 });
+
+describe('AccountManagerService.setAccountFrozen (#316)', () => {
+  let accountAccess: { getById: jest.Mock; setFrozen: jest.Mock };
+  let institutionAccess: { getById: jest.Mock };
+  let service: AccountManagerService;
+
+  beforeEach(() => {
+    accountAccess = {
+      getById: jest.fn().mockResolvedValue({ id: 7, userId: 1, institutionId: 1, currencyId: GUARANI, name: 'Caja', type: 2, isActive: true, notes: null, frozenSince: null }),
+      setFrozen: jest.fn().mockResolvedValue({}),
+    };
+    institutionAccess = { getById: jest.fn().mockResolvedValue({ id: 1, type: 1 }) };
+    const snapshotAccess = { getByAccountIds: jest.fn().mockResolvedValue([]) };
+    service = new AccountManagerService(accountAccess as any, snapshotAccess as any, institutionAccess as any);
+  });
+
+  it('freezes an account at a bank from the given date', async () => {
+    await service.setAccountFrozen(7, 1, '2026-12-01');
+    expect(accountAccess.setFrozen).toHaveBeenCalledWith(7, 1, '2026-12-01');
+  });
+
+  it('rejects freezing an account at cash, a person or "other"', async () => {
+    institutionAccess.getById.mockResolvedValue({ id: 6, type: 3 });
+    await expect(service.setAccountFrozen(7, 1, '2026-12-01')).rejects.toThrow(BadRequestException);
+    expect(accountAccess.setFrozen).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid date', async () => {
+    await expect(service.setAccountFrozen(7, 1, '2026-13-01')).rejects.toThrow(BadRequestException);
+  });
+
+  it('always allows releasing it, without checking the institution', async () => {
+    await service.setAccountFrozen(7, 1, null);
+    expect(institutionAccess.getById).not.toHaveBeenCalled();
+    expect(accountAccess.setFrozen).toHaveBeenCalledWith(7, 1, null);
+  });
+});

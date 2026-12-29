@@ -30,6 +30,14 @@
 
     <!-- Actions: de derecha a izquierda por uso; la principal (lila, sólida) va al final, el resto outline -->
     <div class="flex flex-wrap gap-2">
+      <!-- Caso excepcional (#316): banco o cooperativa intervenida; la acción para liberarla está en el aviso -->
+      @if (canFreeze() && !g.frozenSince) {
+        <button type="button" class="btn btn-sm btn-ghost" (click)="openFrozen()">
+          <i class="fas fa-snowflake text-slate-500" aria-hidden="true"></i>
+          {{ 'frozenFunds.freezeAction' | translate }}
+        </button>
+      }
+
       @if (g.statusId !== GoalStatus.Completed && g.statusId !== GoalStatus.Withdrawn) {
         <button type="button" class="btn btn-sm btn-outline btn-primary" (click)="editGoal()">
           <i class="fas fa-edit"></i>
@@ -67,6 +75,17 @@
       }
     </div>
   </header>
+
+  <!-- Plata retenida en una entidad intervenida (#316) -->
+  @if (g.frozenSince) {
+    <div role="status" class="alert alert-soft mb-6 bg-slate-500/10 border-slate-500/30 flex flex-wrap">
+      <i class="fas fa-snowflake text-slate-500" aria-hidden="true"></i>
+      <span class="text-sm flex-1 min-w-48">{{ 'frozenFunds.detailNotice' | translate: { date: formatDay(g.frozenSince) } }}</span>
+      <button type="button" class="btn btn-sm btn-ghost" (click)="openFrozen()">
+        <i class="fas fa-unlock" aria-hidden="true"></i>{{ 'frozenFunds.releaseAction' | translate }}
+      </button>
+    </div>
+  }
 
   <!-- Cobro registrado -->
   @if (g.statusId === GoalStatus.Withdrawn) {
@@ -388,3 +407,4 @@
 </dialog>
 }
 <app-confirm-dialog (confirmed)="onConfirmResult($event)" />
+<app-frozen-funds-modal (confirmed)="onFrozenConfirmed($event)" />

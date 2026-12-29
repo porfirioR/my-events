@@ -5,7 +5,7 @@ import { AuthModule } from '../access/auth/auth.module';
 import { DataModule } from '../access/data/data.module';
 import { TransactionManagerService } from './services/transaction.manager.service';
 import { TRANSACTION_TOKENS } from '../utility/constants';
-import { ACCOUNT_TOKENS, DASHBOARD_TOKENS, IMPORT_TOKENS, FINANCIAL_INSTITUTION_TOKENS, JOBS_TOKENS, LOAN_TOKENS, MCP_TOKENS, OAUTH_TOKENS, SAVINGS_TOKENS, TRAVEL_TOKENS } from '../utility/constants/injection-tokens.const';
+import { ACCOUNT_TOKENS, ASSET_TOKENS, DASHBOARD_TOKENS, IMPORT_TOKENS, FINANCIAL_INSTITUTION_TOKENS, JOBS_TOKENS, LOAN_TOKENS, MCP_TOKENS, OAUTH_TOKENS, SAVINGS_TOKENS, TRAVEL_TOKENS } from '../utility/constants/injection-tokens.const';
 import { FinancialInstitutionManagerService } from './services/financial-institution-manager.service';
 import { AccountManagerService } from './services/account-manager.service';
 import { TravelManagerService } from './services/travel-manager.service';
@@ -16,6 +16,7 @@ import { ImportManagerService } from './services/import-manager.service';
 import { MonthlySummaryManagerService } from './services/monthly-summary-manager.service';
 import { McpManagerService } from './services/mcp-manager.service';
 import { OAuthManagerService } from './services/oauth-manager.service';
+import { AssetManagerService } from './services/asset-manager.service';
 import { BlobModule } from '../access/blob/blob.module';
 
 @Module({
@@ -77,6 +78,11 @@ import { BlobModule } from '../access/blob/blob.module';
       provide: OAUTH_TOKENS.MANAGER_SERVICE,
       useExisting: OAuthManagerService,
     },
+    AssetManagerService,
+    {
+      provide: ASSET_TOKENS.MANAGER_SERVICE,
+      useExisting: AssetManagerService,
+    },
     {
       provide: TRANSACTION_TOKENS.MANAGER_SERVICE,
       useExisting: TransactionManagerService,
@@ -113,6 +119,7 @@ import { BlobModule } from '../access/blob/blob.module';
     JOBS_TOKENS.MONTHLY_SUMMARY_MANAGER_SERVICE,
     MCP_TOKENS.MANAGER_SERVICE,
     OAUTH_TOKENS.MANAGER_SERVICE,
+    ASSET_TOKENS.MANAGER_SERVICE,
   ]
 })
 export class ManagerModule {}

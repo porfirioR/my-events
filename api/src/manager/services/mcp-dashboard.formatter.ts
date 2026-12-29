@@ -19,6 +19,7 @@ const LIQUIDITY_NAMES: Record<NetWorthLiquidity, string> = {
   [NetWorthLiquidity.Days]: 'days',
   [NetWorthLiquidity.Locked]: 'locked',
   [NetWorthLiquidity.Receivable]: 'receivable',
+  [NetWorthLiquidity.Property]: 'property',
 };
 
 const ITEM_TYPE_NAMES: Record<NetWorthItemType, string> = {
@@ -26,6 +27,7 @@ const ITEM_TYPE_NAMES: Record<NetWorthItemType, string> = {
   [NetWorthItemType.Savings]: 'savings',
   [NetWorthItemType.LentLoan]: 'lent_loan',
   [NetWorthItemType.BorrowedLoan]: 'borrowed_loan',
+  [NetWorthItemType.Asset]: 'asset',
 };
 
 const MATURITY_TYPE_NAMES: Record<MaturityEventType, string> = {
@@ -110,6 +112,15 @@ export class McpDashboardFormatter {
           amount: this.amount(x.amount),
           availableDate: x.availableDate,
         })),
+      })),
+      // Retenido en una entidad intervenida (#316): no suma a total ni assets
+      frozen: this.amount(c.frozen ?? 0),
+      frozenItems: (c.frozenItems ?? []).map(x => ({
+        type: ITEM_TYPE_NAMES[x.type] ?? String(x.type),
+        name: x.name,
+        institution: x.institutionName,
+        amount: this.amount(x.amount),
+        frozenSince: x.frozenSince,
       })),
     })),
   });

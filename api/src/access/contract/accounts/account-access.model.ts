@@ -8,5 +8,7 @@ export class AccountAccessModel {
     public readonly type: number,
     public readonly isActive: boolean,
     public readonly notes: string | null,
+    // Desde cuándo está retenida en una entidad intervenida (#316, 'YYYY-MM-DD'); null = no retenida
+    public readonly frozenSince: string | null = null,
   ) {}
 }

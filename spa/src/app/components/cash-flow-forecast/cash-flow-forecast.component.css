@@ -1,0 +1,43 @@
+/* Barras con los colores de estado del tema (los mismos de los indicadores de salud); el estado
+   también se lee en la leyenda, el tooltip y la tabla con ícono y texto, nunca solo por color */
+.bar-good { fill: color-mix(in oklab, var(--color-success) 75%, transparent); }
+.bar-warning { fill: color-mix(in oklab, var(--color-warning) 85%, transparent); }
+.bar-bad { fill: color-mix(in oklab, var(--color-error) 80%, transparent); }
+
+.bar-dimmed { opacity: 0.45; }
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.swatch.bar-good { background-color: color-mix(in oklab, var(--color-success) 75%, transparent); }
+.swatch.bar-warning { background-color: color-mix(in oklab, var(--color-warning) 85%, transparent); }
+.swatch.bar-bad { background-color: color-mix(in oklab, var(--color-error) 80%, transparent); }
+
+.grid-line {
+  stroke: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  stroke-width: 1;
+}
+
+.zero-line {
+  stroke: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+}
+
+.cushion-line {
+  stroke: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.cushion-legend {
+  display: inline-block;
+  width: 18px;
+  border-top: 1.5px dashed color-mix(in oklab, var(--color-base-content) 50%, transparent);
+}
+
+.axis-label {
+  fill: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  font-size: 11px;
+}

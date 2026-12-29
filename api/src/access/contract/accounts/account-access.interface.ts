@@ -7,5 +7,7 @@ export interface IAccountAccessService {
   getById(id: number, userId: number): Promise<AccountAccessModel>;
   getAll(userId: number): Promise<AccountAccessModel[]>;
   update(request: UpdateAccountAccessRequest): Promise<AccountAccessModel>;
+  // Plata retenida en una entidad intervenida (#316): frozenSince null = se liberó
+  setFrozen(id: number, userId: number, frozenSince: string | null): Promise<AccountAccessModel>;
   delete(id: number, userId: number): Promise<void>;
 }

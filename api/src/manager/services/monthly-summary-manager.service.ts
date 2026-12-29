@@ -78,7 +78,7 @@ export class MonthlySummaryManagerService {
     const [calendar, debts, netWorth, health, accounts, mappings] = await Promise.all([
       this.dashboardManagerService.getMaturityCalendar(userId, today),
       this.dashboardManagerService.getDebtsOverview(userId, today),
-      this.dashboardManagerService.getNetWorth(userId),
+      this.dashboardManagerService.getNetWorth(userId, today),
       this.dashboardManagerService.getFinancialHealth(userId, today),
       this.accountAccessService.getAll(userId),
       this.categoryMappingAccessService.getAll(userId),
@@ -137,7 +137,9 @@ export class MonthlySummaryManagerService {
         days: liquidity(NetWorthLiquidity.Days),
         locked: liquidity(NetWorthLiquidity.Locked),
         receivable: liquidity(NetWorthLiquidity.Receivable),
+        property: liquidity(NetWorthLiquidity.Property),
         liabilities: Number(guarani.liabilities),
+        frozen: Number(guarani.frozen ?? 0),
       } : null,
       health: {
         cushionMonths: health.cushionMonths,

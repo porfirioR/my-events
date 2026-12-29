@@ -12,3 +12,6 @@ export { MyMoneyCategoryMappingHelper } from './mymoney-category-mapping.helper'
 export { MyMoneyImportHelper } from './mymoney-import.helper';
 export { MyMoneyCashflowHelper } from './mymoney-cashflow.helper';
 export { MonthlySummaryHelper } from './monthly-summary.helper';
+export { AssetValueHelper } from './asset-value.helper';
+export { CashFlowForecastHelper } from './cash-flow-forecast.helper';
+export { FrozenFundsHelper } from './frozen-funds.helper';
