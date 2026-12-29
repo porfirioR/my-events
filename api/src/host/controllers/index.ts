@@ -11,3 +11,4 @@ export { FinancialInstitutionsController } from './financial-institutions.contro
 export { AccountsController } from './accounts.controller';
 export { ImportsController } from './imports.controller';
 export { OAuthController } from './oauth.controller';
+export { AssetsController } from './assets.controller';

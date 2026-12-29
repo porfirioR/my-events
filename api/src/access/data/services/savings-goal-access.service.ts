@@ -175,6 +175,20 @@ export class SavingsGoalAccessService extends BaseAccessService implements ISavi
     return this.mapEntityToAccessModel(data);
   };
 
+  // Plata retenida en una entidad intervenida (#316)
+  public setFrozen = async (id: number, userId: number, frozenSince: string | null): Promise<SavingsGoalAccessModel> => {
+    const { data, error } = await this.dbContext
+      .from(TableEnum.SavingsGoals)
+      .update({ frozensince: frozenSince, dateupdated: new Date().toISOString() })
+      .eq(DatabaseColumns.EntityId, id)
+      .eq(DatabaseColumns.UserId, userId)
+      .select()
+      .single<SavingsGoalEntity>();
+
+    if (error) throw new InternalServerErrorException(error.message);
+    return this.mapEntityToAccessModel(data);
+  };
+
   public delete = async (id: number, userId: number): Promise<void> => {
     const { error } = await this.dbContext
       .from(TableEnum.SavingsGoals)
@@ -271,6 +285,7 @@ export class SavingsGoalAccessService extends BaseAccessService implements ISavi
       entity.planneddestination ?? null,
       paidInstallmentsCount,
       entity.payoutaccountid ?? null,
+      entity.frozensince ?? null,
     );
   };
 

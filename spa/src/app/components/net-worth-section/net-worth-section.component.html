@@ -162,7 +162,7 @@
                   <span class="flex items-center gap-2 min-w-0">
                     <i class="fas fa-chevron-right text-[10px] text-base-content/50 transition-transform duration-200"
                       [ngClass]="{'rotate-90': institution.expanded}" aria-hidden="true"></i>
-                    <span class="truncate text-base-content">{{ institution.institutionName ?? ('netWorth.noInstitution' | translate) }}</span>
+                    <span class="truncate text-base-content">{{ institution.institutionName ?? (institutionFallbackLabel(institution) | translate) }}</span>
                   </span>
                   <strong class="tabular-nums shrink-0 text-base-content">{{ formatCurrency(institution.displayAmount, current()!.currencyId) }}</strong>
                 </span>
@@ -234,5 +234,34 @@
         </ul>
       </section>
     </div>
+
+    <!-- Plata retenida en un banco o cooperativa intervenida (#316): no suma, se muestra aparte -->
+    @if (current()!.frozen > 0) {
+      <div class="mt-5 rounded-xl border border-slate-500/30 bg-slate-500/10 p-3 sm:p-4">
+        <button type="button" class="w-full flex flex-wrap items-center gap-2 text-left text-sm" (click)="toggleFrozen()" [attr.aria-expanded]="showFrozen()">
+          <i class="fas fa-snowflake text-slate-500" aria-hidden="true"></i>
+          <span class="flex-1 min-w-48 text-base-content">
+            {{ 'netWorth.frozenNotice' | translate: { amount: formatCurrency(current()!.frozen, current()!.currencyId) } }}
+          </span>
+          <app-help-tip text="glossary.terms.frozenFunds.definition" position="top" (click)="$event.stopPropagation()" />
+          <i class="fas fa-chevron-down text-xs text-base-content/50 transition-transform" [class.rotate-180]="showFrozen()" aria-hidden="true"></i>
+        </button>
+        @if (showFrozen()) {
+          <ul class="mt-3 space-y-2" role="list">
+            @for (item of current()!.frozenItems; track item.type + '-' + item.sourceId) {
+              <li class="flex items-start justify-between gap-3 text-sm">
+                <div class="min-w-0">
+                  <a class="link link-hover text-base-content truncate block" [routerLink]="getFrozenItemLink(item)">{{ item.name }}</a>
+                  <p class="text-xs text-base-content/60">
+                    {{ item.institutionName ?? ('netWorth.noInstitution' | translate) }} · {{ 'frozenFunds.badge' | translate: { date: formatDay(item.frozenSince) } }}
+                  </p>
+                </div>
+                <span class="tabular-nums text-base-content/80 shrink-0">{{ formatCurrency(item.amount, current()!.currencyId) }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
   }
 </section>

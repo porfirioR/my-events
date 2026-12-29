@@ -246,7 +246,7 @@ describe('McpManagerService', () => {
   it('get_net_worth consulta con el usuario del token y devuelve montos numéricos con código de moneda', async () => {
     const result = await callTool('get_net_worth');
 
-    expect(dashboard.getNetWorth).toHaveBeenCalledWith(10);
+    expect(dashboard.getNetWorth).toHaveBeenCalledWith(10, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     const pyg = result.structuredContent.currencies[0];
     expect(pyg.currency).toBe('PYG');
     expect(pyg.total).toBe(1500000);

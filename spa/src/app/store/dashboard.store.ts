@@ -9,7 +9,9 @@ import { MaturityCalendarApiModel } from '../models/api/dashboard/maturity-calen
 import { DebtsOverviewApiModel } from '../models/api/dashboard/debts-overview-api.model';
 import { FinancialHealthApiModel, FinancialSettingsApiModel, UpsertFinancialSettingsApiRequest } from '../models/api/dashboard/financial-health-api.model';
 import { DashboardApiService } from '../services/api/dashboard-api.service';
+import { CashFlowForecastApiModel } from '../models/api/dashboard/cash-flow-forecast-api.model';
 import { useLoadingStore } from './loading.store';
+import { localToday } from './local-today';
 
 export interface DashboardState {
   summary: DashboardSummaryApiModel | null;
@@ -31,6 +33,9 @@ export interface DashboardState {
   isHealthLoading: boolean;
   healthError: string | null;
   financialSettings: FinancialSettingsApiModel | null;
+  cashFlowForecast: CashFlowForecastApiModel | null;
+  isCashFlowForecastLoading: boolean;
+  cashFlowForecastError: string | null;
 }
 
 const initialState: DashboardState = {
@@ -53,12 +58,9 @@ const initialState: DashboardState = {
   isHealthLoading: false,
   healthError: null,
   financialSettings: null,
-};
-
-// Fecha local 'YYYY-MM-DD' (no toISOString: de noche en Paraguay ya sería mañana en UTC)
-const localToday = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  cashFlowForecast: null,
+  isCashFlowForecastLoading: false,
+  cashFlowForecastError: null,
 };
 
 export const DashboardStore = signalStore(
@@ -122,7 +124,7 @@ export const DashboardStore = signalStore(
       pipe(
         tap(() => patchState(store, { isNetWorthLoading: true, netWorthError: null })),
         switchMap(() =>
-          dashboardApiService.getNetWorth().pipe(
+          dashboardApiService.getNetWorth(localToday()).pipe(
             tap(netWorth => patchState(store, { netWorth, isNetWorthLoading: false })),
             catchError(() => {
               patchState(store, { netWorthError: 'Failed to load net worth', isNetWorthLoading: false });
@@ -196,6 +198,22 @@ export const DashboardStore = signalStore(
       )
     ),
 
+    // Proyección de lo disponible (#307): igual que el patrimonio, sin caché y sin loading global
+    loadCashFlowForecast: rxMethod<number>(
+      pipe(
+        tap(() => patchState(store, { isCashFlowForecastLoading: true, cashFlowForecastError: null })),
+        switchMap(months =>
+          dashboardApiService.getCashFlowForecast(localToday(), months).pipe(
+            tap(cashFlowForecast => patchState(store, { cashFlowForecast, isCashFlowForecastLoading: false })),
+            catchError(() => {
+              patchState(store, { cashFlowForecastError: 'Failed to load cash flow forecast', isCashFlowForecastLoading: false });
+              return of(null);
+            })
+          )
+        )
+      )
+    ),
+
     // Parámetros del usuario para los indicadores (si no los cargó, vienen los umbrales por defecto)
     loadFinancialSettings: () => {
       loadingStore.setLoading();
@@ -216,7 +234,7 @@ export const DashboardStore = signalStore(
       return dashboardApiService.upsertFinancialSettings(request).pipe(
         tap(financialSettings => {
           // Los indicadores cambian con los nuevos parámetros: se vuelven a pedir al abrir el dashboard
-          patchState(store, { financialSettings, health: null });
+          patchState(store, { financialSettings, health: null, cashFlowForecast: null });
           loadingStore.setLoadingSuccess();
         }),
         catchError(error => {
@@ -226,7 +244,7 @@ export const DashboardStore = signalStore(
       );
     },
 
-    clearFinancialData: () => patchState(store, { netWorth: null, netWorthError: null, netWorthHistory: null, netWorthHistoryError: null, maturities: null, maturitiesError: null, debts: null, debtsError: null, health: null, healthError: null, financialSettings: null }),
+    clearFinancialData: () => patchState(store, { netWorth: null, netWorthError: null, netWorthHistory: null, netWorthHistoryError: null, maturities: null, maturitiesError: null, debts: null, debtsError: null, health: null, healthError: null, financialSettings: null, cashFlowForecast: null, cashFlowForecastError: null }),
   }))
 );
 

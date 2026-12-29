@@ -1667,3 +1667,50 @@ CREATE TABLE IF NOT EXISTS oauthrefreshtokens (
 CREATE INDEX IF NOT EXISTS ix_oauthrefreshtokens_grant ON oauthrefreshtokens(grantid);
 
 ALTER TABLE oauthrefreshtokens DISABLE ROW LEVEL SECURITY;
+
+
+-- =====================================================
+-- PARTE 38: BIENES NO FINANCIEROS EN EL PATRIMONIO (#308)
+-- =====================================================
+-- Auto, moto, casa, terreno…: suman al patrimonio como "no líquido" y nunca cuentan como plata disponible.
+-- El valor se carga a mano (valuationmethod = 1) o se calcula con una depreciación anual desde la compra
+-- (valuationmethod = 2). Un bien vendido deja de sumar desde el día de la venta.
+CREATE TABLE IF NOT EXISTS assets (
+    id SERIAL PRIMARY KEY,
+    userid INT NOT NULL,
+    currencyid INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    -- 1 Vehicle (vehículo), 2 RealEstate (inmueble o terreno), 3 Other
+    assettype SMALLINT NOT NULL CHECK (assettype BETWEEN 1 AND 3),
+    purchasedate DATE NOT NULL,
+    purchaseprice NUMERIC(15, 2) NOT NULL CHECK (purchaseprice > 0),
+    -- 1 Manual (valor estimado), 2 Depreciation (% anual sobre el precio de compra)
+    valuationmethod SMALLINT NOT NULL CHECK (valuationmethod IN (1, 2)),
+    currentvalue NUMERIC(15, 2) NULL CHECK (currentvalue >= 0),
+    annualdepreciationpercentage NUMERIC(5, 2) NULL CHECK (annualdepreciationpercentage BETWEEN 0 AND 100),
+    solddate DATE NULL,
+    saleprice NUMERIC(15, 2) NULL CHECK (saleprice >= 0),
+    notes TEXT NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dateupdated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (userid) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (currencyid) REFERENCES currencies(id),
+    CHECK (valuationmethod <> 1 OR currentvalue IS NOT NULL),
+    CHECK (valuationmethod <> 2 OR annualdepreciationpercentage IS NOT NULL),
+    CHECK (solddate IS NULL OR solddate >= purchasedate)
+);
+
+CREATE INDEX IF NOT EXISTS ix_assets_user ON assets(userid);
+
+ALTER TABLE assets DISABLE ROW LEVEL SECURITY;
+
+-- =====================================================
+-- PARTE 39: PLATA RETENIDA EN UNA ENTIDAD INTERVENIDA (#316)
+-- =====================================================
+-- Banco o cooperativa intervenida / en quiebra: la plata sigue siendo del usuario pero no tiene fecha de retiro.
+-- No suma al patrimonio ni cuenta como disponible: se muestra aparte. frozensince = desde cuándo está retenida
+-- (NULL = no retenida); los meses anteriores de la evolución la siguen sumando.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS frozensince DATE NULL;
+ALTER TABLE savingsgoals ADD COLUMN IF NOT EXISTS frozensince DATE NULL;

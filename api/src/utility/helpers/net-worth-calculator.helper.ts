@@ -28,6 +28,8 @@ export interface NetWorthAccountInput {
   institutionId: number;
   currencyId: number;
   balance: number; // último snapshot; puede ser negativo (sobregiro)
+  // Retenida en una entidad intervenida a la fecha del cálculo (#316): no suma, se informa aparte
+  frozenSince?: string | null;
 }
 
 export interface NetWorthSavingsInput {
@@ -40,6 +42,8 @@ export interface NetWorthSavingsInput {
   currentAmount: number;
   expectedEndDate: string | null; // 'YYYY-MM-DD'
   payoutDate: string | null;      // cobro estimado de la rueda
+  // Retenido en una entidad intervenida a la fecha del cálculo (#316): no suma, se informa aparte
+  frozenSince?: string | null;
 }
 
 export interface NetWorthLoanInput {
@@ -53,10 +57,19 @@ export interface NetWorthLoanInput {
   expectedEndDate: string | null;
 }
 
+// Bien no financiero con su valor ya calculado a la fecha (#308): suma como "no líquido", sin entidad
+export interface NetWorthAssetInput {
+  id: number;
+  name: string;
+  currencyId: number;
+  value: number;
+}
+
 export interface NetWorthInput {
   accounts: NetWorthAccountInput[];
   savings: NetWorthSavingsInput[];
   loans: NetWorthLoanInput[];
+  assets?: NetWorthAssetInput[];
 }
 
 export interface NetWorthLiquidityResult {
@@ -89,6 +102,16 @@ export interface NetWorthTypeResult {
   amount: number;
 }
 
+// Plata retenida en una entidad intervenida (#316): no se puede usar ni disponer, así que no suma al patrimonio
+export interface NetWorthFrozenItemResult {
+  type: NetWorthItemType;
+  sourceId: number;
+  name: string;
+  institutionId: number | null;
+  amount: number;
+  frozenSince: string;
+}
+
 export interface NetWorthCurrencyResult {
   currencyId: number;
   total: number;
@@ -97,14 +120,32 @@ export interface NetWorthCurrencyResult {
   byInstitution: NetWorthInstitutionResult[];
   byLiquidity: NetWorthLiquidityResult[];
   byType: NetWorthTypeResult[];
+  // Retenido (fuera de total y assets)
+  frozen: number;
+  frozenItems: NetWorthFrozenItemResult[];
 }
 
 interface NetWorthItem extends NetWorthItemResult {
   currencyId: number;
   institutionId: number | null;
+  frozenSince: string | null;
 }
 
-const LIQUIDITY_ORDER = [NetWorthLiquidity.Immediate, NetWorthLiquidity.Days, NetWorthLiquidity.Locked, NetWorthLiquidity.Receivable];
+// Los bienes (#308) van al final: valen, pero no son plata que se pueda usar
+const LIQUIDITY_ORDER = [
+  NetWorthLiquidity.Immediate,
+  NetWorthLiquidity.Days,
+  NetWorthLiquidity.Locked,
+  NetWorthLiquidity.Receivable,
+  NetWorthLiquidity.Property,
+];
+const TYPE_ORDER = [
+  NetWorthItemType.Account,
+  NetWorthItemType.Savings,
+  NetWorthItemType.LentLoan,
+  NetWorthItemType.BorrowedLoan,
+  NetWorthItemType.Asset,
+];
 
 export class NetWorthCalculatorHelper {
   // El patrimonio sale siempre de saldos (snapshot, monto actual, saldo pendiente), nunca sumando movimientos.
@@ -118,12 +159,23 @@ export class NetWorthCalculatorHelper {
       ...input.loans
         .filter(l => LOAN_STATUSES_WITH_BALANCE.includes(l.statusId) && l.currentBalance > 0)
         .map(l => NetWorthCalculatorHelper.fromLoan(l)),
+      ...(input.assets ?? [])
+        .filter(a => a.value > 0)
+        .map(a => NetWorthCalculatorHelper.fromAsset(a)),
     ];
 
     const currencyIds = [...new Set(items.map(i => i.currencyId))].sort((a, b) => a - b);
-    return currencyIds.map(currencyId =>
-      NetWorthCalculatorHelper.summarize(currencyId, items.filter(i => i.currencyId === currencyId))
-    );
+    return currencyIds.map(currencyId => {
+      const currencyItems = items.filter(i => i.currencyId === currencyId);
+      const frozenItems = currencyItems.filter(i => i.frozenSince !== null);
+      return {
+        ...NetWorthCalculatorHelper.summarize(currencyId, currencyItems.filter(i => i.frozenSince === null)),
+        frozen: NetWorthCalculatorHelper.sum(frozenItems),
+        frozenItems: [...frozenItems]
+          .sort((a, b) => b.amount - a.amount)
+          .map(i => ({ type: i.type, sourceId: i.sourceId, name: i.name, institutionId: i.institutionId, amount: i.amount, frozenSince: i.frozenSince! })),
+      };
+    });
   }
 
   static getSavingsLiquidity(progressionTypeId: number): NetWorthLiquidity {
@@ -140,6 +192,7 @@ export class NetWorthCalculatorHelper {
       liquidity: NetWorthLiquidity.Immediate,
       amount: Number(account.balance),
       availableDate: null,
+      frozenSince: account.frozenSince ?? null,
     };
   }
 
@@ -159,6 +212,7 @@ export class NetWorthCalculatorHelper {
       liquidity,
       amount: Number(goal.currentAmount),
       availableDate: liquidity === NetWorthLiquidity.Locked ? releaseDate : null,
+      frozenSince: goal.frozenSince ?? null,
     };
   }
 
@@ -173,10 +227,25 @@ export class NetWorthCalculatorHelper {
       liquidity: isLent ? NetWorthLiquidity.Receivable : null,
       amount: Number(loan.currentBalance),
       availableDate: isLent ? loan.expectedEndDate : null,
+      frozenSince: null,
     };
   }
 
-  private static summarize(currencyId: number, items: NetWorthItem[]): NetWorthCurrencyResult {
+  private static fromAsset(asset: NetWorthAssetInput): NetWorthItem {
+    return {
+      currencyId: asset.currencyId,
+      institutionId: null,
+      type: NetWorthItemType.Asset,
+      sourceId: asset.id,
+      name: asset.name,
+      liquidity: NetWorthLiquidity.Property,
+      amount: Number(asset.value),
+      availableDate: null,
+      frozenSince: null,
+    };
+  }
+
+  private static summarize(currencyId: number, items: NetWorthItem[]): Omit<NetWorthCurrencyResult, 'frozen' | 'frozenItems'> {
     const assetItems = items.filter(i => i.liquidity !== null);
     const liabilityItems = items.filter(i => i.liquidity === null);
     const assets = NetWorthCalculatorHelper.sum(assetItems);
@@ -199,10 +268,10 @@ export class NetWorthCalculatorHelper {
       })
       .sort((a, b) => b.assets - a.assets || a.liabilities - b.liabilities);
 
-    // Siempre las 4 liquideces y los 4 tipos, en orden fijo (más simple de graficar)
+    // Siempre todas las liquideces y todos los tipos, en orden fijo (más simple de graficar)
     const byLiquidity = NetWorthCalculatorHelper.byLiquidity(assetItems);
 
-    const byType = [NetWorthItemType.Account, NetWorthItemType.Savings, NetWorthItemType.LentLoan, NetWorthItemType.BorrowedLoan]
+    const byType = TYPE_ORDER
       .map(type => ({ type, amount: NetWorthCalculatorHelper.sum(items.filter(i => i.type === type)) }));
 
     return { currencyId, total: assets - liabilities, assets, liabilities, byInstitution, byLiquidity, byType };

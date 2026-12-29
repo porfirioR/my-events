@@ -81,16 +81,17 @@ export class McpManagerService {
       {
         title: 'Patrimonio actual',
         description: [
-          'Patrimonio actual del usuario: activos (cuentas, ahorros, préstamos otorgados) menos deudas (préstamos recibidos).',
-          'Incluye el total por liquidez (immediate = disponible hoy, days = se rescata en días, locked = bloqueado hasta su vencimiento, receivable = lo que le deben),',
+          'Patrimonio actual del usuario: activos (cuentas, ahorros, préstamos otorgados y bienes como auto o casa) menos deudas (préstamos recibidos).',
+          'Incluye el total por liquidez (immediate = disponible hoy, days = se rescata en días, locked = bloqueado hasta su vencimiento, receivable = lo que le deben, property = bienes como auto o casa: valen pero no son plata disponible),',
           'por tipo y el detalle por entidad financiera. Los saldos de cuentas son los últimos cargados (lastBalanceDate).',
+          'frozen / frozenItems = plata retenida en un banco o cooperativa intervenida: no suma al total ni cuenta como disponible porque no se puede usar, y no se sabe cuándo se libera.',
           AMOUNTS_NOTE,
           'Ejemplos: "¿cuánto tengo líquido?", "¿cuál es mi patrimonio?", "¿cuánta plata tengo en el banco X?".',
         ].join(' '),
         annotations: READ_ONLY,
       },
       async () => {
-        const [model, codes] = await Promise.all([this.dashboardManagerService.getNetWorth(user.id), this.getCurrencyCodes()]);
+        const [model, codes] = await Promise.all([this.dashboardManagerService.getNetWorth(user.id, McpDashboardFormatter.today()), this.getCurrencyCodes()]);
         return this.result(McpDashboardFormatter.netWorth(model, codes));
       },
     );

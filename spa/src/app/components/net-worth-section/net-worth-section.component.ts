@@ -8,7 +8,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map, startWith } from 'rxjs';
 import { useCurrencyStore, useDashboardStore } from '../../store';
 import { FormatterHelperService } from '../../services';
-import { NetWorthCurrencyApiModel, NetWorthInstitutionApiModel, NetWorthItemApiModel } from '../../models/api/dashboard/net-worth-summary-api.model';
+import { NetWorthCurrencyApiModel, NetWorthFrozenItemApiModel, NetWorthInstitutionApiModel, NetWorthItemApiModel } from '../../models/api/dashboard/net-worth-summary-api.model';
 import { NetWorthItemType, NetWorthItemTypeLabels, NetWorthLiquidity, NetWorthLiquidityColors, NetWorthLiquidityLabels } from '../../models/enums';
 import { LanguageLocales } from '../../constants';
 
@@ -57,6 +57,7 @@ export class NetWorthSectionComponent {
   protected selectedLiquidity = signal<NetWorthLiquidity | null>(null);
   protected liquidity = NetWorthLiquidity;
   private expandedInstitutions = signal<Set<string>>(new Set());
+  protected showFrozen = signal(false);
 
   private language = toSignal(
     this.translate.onLangChange.pipe(map(event => event.lang), startWith(this.translate.getCurrentLang())),
@@ -188,6 +189,19 @@ export class NetWorthSectionComponent {
   protected toggleLiquidity = (liquidity: NetWorthLiquidity): void =>
     this.selectedLiquidity.update(current => current === liquidity ? null : liquidity);
 
+  protected toggleFrozen = (): void => this.showFrozen.update(value => !value);
+
+  // Retenido (#316): la cuenta no tiene detalle → listado de cuentas; el ahorro → su detalle
+  protected getFrozenItemLink = (item: NetWorthFrozenItemApiModel): (string | number)[] =>
+    item.type === NetWorthItemType.Savings ? ['/savings', item.sourceId] : ['/accounts'];
+
+  // 'YYYY-MM-DD' → "15 dic 2026"
+  protected formatDay = (date: string): string => {
+    const [year, month, day] = date.split('-').map(Number);
+    const locale = LanguageLocales[this.language() ?? 'en'] ?? 'en-US';
+    return new Date(year, month - 1, day).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
   protected toggleInstitution = (key: string): void =>
     this.expandedInstitutions.update(current => {
       const next = new Set(current);
@@ -200,6 +214,12 @@ export class NetWorthSectionComponent {
   protected getLiquidityColor = (liquidity: NetWorthLiquidity): string => NetWorthLiquidityColors[liquidity];
   protected getItemTypeLabel = (type: NetWorthItemType): string => NetWorthItemTypeLabels[type];
 
+  // Sin entidad: si todo lo que hay son bienes (#308) el grupo se llama "Bienes"
+  protected institutionFallbackLabel = (institution: NetWorthInstitutionApiModel): string =>
+    institution.items.length > 0 && institution.items.every(i => i.type === NetWorthItemType.Asset)
+      ? 'netWorth.propertyGroup'
+      : 'netWorth.noInstitution';
+
   // Ahorro y préstamo → su detalle; las cuentas no tienen detalle → listado de cuentas
   protected getItemLink = (item: NetWorthItemApiModel): (string | number)[] => {
     switch (item.type) {
@@ -207,6 +227,8 @@ export class NetWorthSectionComponent {
         return ['/savings', item.sourceId];
       case NetWorthItemType.Account:
         return ['/accounts'];
+      case NetWorthItemType.Asset:
+        return ['/assets', item.sourceId, 'edit'];
       default:
         return ['/loans', item.sourceId];
     }

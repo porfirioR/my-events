@@ -18,3 +18,6 @@ export { AccountType, AccountTypeLabels, AccountTypeIcons } from './account-type
 export { NetWorthLiquidity, NetWorthLiquidityLabels, NetWorthLiquidityColors } from './net-worth-liquidity.enum';
 export { NetWorthItemType, NetWorthItemTypeLabels } from './net-worth-item-type.enum';
 export { MaturityEventType, MaturityEventTypeLabels, MaturityEventTypeIcons, MaturityEventTypeColors } from './maturity-event-type.enum';
+export { AssetType, AssetTypeLabels, AssetTypeIcons } from './asset-type.enum';
+export { AssetValuationMethod, AssetValuationMethodLabels } from './asset-valuation-method.enum';
+export { CashFlowEventType, CashFlowEventTypeLabels, CashFlowEventTypeIcons, CASH_FLOW_OUTFLOW_TYPES } from './cash-flow-event-type.enum';

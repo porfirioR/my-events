@@ -34,6 +34,7 @@ import {
 } from '../models/savings';
 import { SavingsProgrammedTermModel } from '../../manager/models/savings';
 import { MessageModel } from '../models/message.model';
+import { SetFrozenApiRequest, toFrozenSince } from '../models/set-frozen-api-request';
 import { SAVINGS_TOKENS } from '../../utility/constants/injection-tokens.const';
 
 @Controller('savings-goals')
@@ -204,6 +205,19 @@ export class SavingsGoalsController {
     );
 
     return await this.savingsManagerService.withdrawSavingsGoal(request);
+  }
+
+  /**
+   * Marcar o desmarcar el ahorro como retenido en una entidad intervenida (#316)
+   * PUT /api/savings-goals/:id/frozen
+   */
+  @Put(':id/frozen')
+  async setSavingsGoalFrozen(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() apiRequest: SetFrozenApiRequest,
+  ): Promise<SavingsGoalModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    return await this.savingsManagerService.setSavingsGoalFrozen(id, userId, toFrozenSince(apiRequest, new Date().toISOString().slice(0, 10)));
   }
 
   // ==================== INSTALLMENTS ====================

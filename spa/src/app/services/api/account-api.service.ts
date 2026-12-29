@@ -27,6 +27,10 @@ export class AccountApiService {
   update = (id: number, request: UpdateAccountApiRequest): Observable<AccountApiModel> =>
     this.httpClient.put<AccountApiModel>(`${this.section}/${id}`, request);
 
+  // Plata retenida en un banco o cooperativa intervenida (#316): frozenSince null = se liberó
+  setFrozen = (id: number, frozenSince: string | null): Observable<AccountApiModel> =>
+    this.httpClient.put<AccountApiModel>(`${this.section}/${id}/frozen`, { isFrozen: frozenSince !== null, frozenSince: frozenSince ?? undefined });
+
   delete = (id: number): Observable<void> =>
     this.httpClient.delete<void>(`${this.section}/${id}`);
 

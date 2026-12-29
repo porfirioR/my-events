@@ -38,6 +38,10 @@ export class SavingsGoalApiService {
   public delete = (id: number): Observable<MessageModel> =>
     this.httpClient.delete<MessageModel>(`${this.section}/${id}`);
 
+  // Plata retenida en un banco o cooperativa intervenida (#316): frozenSince null = se liberó
+  public setFrozen = (id: number, frozenSince: string | null): Observable<SavingsGoalApiModel> =>
+    this.httpClient.put<SavingsGoalApiModel>(`${this.section}/${id}/frozen`, { isFrozen: frozenSince !== null, frozenSince: frozenSince ?? undefined });
+
   public withdraw = (id: number, request: WithdrawSavingsGoalApiRequest): Observable<SavingsGoalApiModel> =>
     this.httpClient.post<SavingsGoalApiModel>(`${this.section}/${id}/withdraw`, request);
 

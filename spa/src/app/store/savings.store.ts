@@ -267,6 +267,25 @@ export const SavingsStore = signalStore(
       );
     },
 
+    // Plata retenida en un banco o cooperativa intervenida (#316): frozenSince null = se liberó
+    setGoalFrozen: (id: number, frozenSince: string | null) => {
+      loadingStore.setLoading();
+      patchState(store, { error: null });
+      return savingsGoalApiService.setFrozen(id, frozenSince).pipe(
+        tap(goal => {
+          patchState(store, {
+            goals: store.goals().map(g => g.id === id ? goal : g),
+            selectedGoal: store.selectedGoal()?.id === id ? goal : store.selectedGoal(),
+          });
+          loadingStore.setLoadingSuccess();
+        }),
+        catchError(error => {
+          loadingStore.setLoadingSuccess();
+          throw error;
+        })
+      );
+    },
+
     withdrawGoal: (id: number, request: WithdrawSavingsGoalApiRequest) => {
       loadingStore.setLoading();
       patchState(store, { error: null });

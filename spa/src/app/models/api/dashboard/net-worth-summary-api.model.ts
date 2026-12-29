@@ -20,6 +20,17 @@ export interface NetWorthInstitutionApiModel {
   items: NetWorthItemApiModel[];
 }
 
+// Plata retenida en un banco o cooperativa intervenida (#316): no suma al patrimonio
+export interface NetWorthFrozenItemApiModel {
+  type: NetWorthItemType;
+  sourceId: number;
+  name: string;
+  institutionId: number | null;
+  institutionName: string | null;
+  amount: number;
+  frozenSince: string; // 'YYYY-MM-DD'
+}
+
 export interface NetWorthCurrencyApiModel {
   currencyId: number;
   total: number;
@@ -28,6 +39,9 @@ export interface NetWorthCurrencyApiModel {
   byInstitution: NetWorthInstitutionApiModel[];
   byLiquidity: { liquidity: NetWorthLiquidity; amount: number }[];
   byType: { type: NetWorthItemType; amount: number }[];
+  // Retenido (#316): fuera de total y assets
+  frozen: number;
+  frozenItems: NetWorthFrozenItemApiModel[];
 }
 
 export interface NetWorthSummaryApiModel {

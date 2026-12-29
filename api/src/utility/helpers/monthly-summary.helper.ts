@@ -32,7 +32,11 @@ export interface SummaryNetWorth {
   days: number;
   locked: number;
   receivable: number;
+  // Bienes no financieros (#308): auto, casa…
+  property?: number;
   liabilities: number;
+  // Retenido en una entidad intervenida (#316): no suma al total, se informa aparte
+  frozen?: number;
 }
 
 export interface SummaryIndicator {
@@ -100,6 +104,8 @@ const TEXTS: Record<SummaryLanguage, Record<string, string>> = {
     days: 'En días',
     locked: 'Bloqueada',
     receivable: 'Por cobrar',
+    property: 'Bienes (no líquido)',
+    frozen: 'Retenido (no suma)',
     debts: 'Deudas',
     cushion: 'Meses de colchón',
     savingsRate: '% de ahorro',
@@ -138,6 +144,8 @@ const TEXTS: Record<SummaryLanguage, Record<string, string>> = {
     days: 'Within days',
     locked: 'Locked',
     receivable: 'Receivable',
+    property: 'Property (not liquid)',
+    frozen: 'Frozen (not counted)',
     debts: 'Debts',
     cushion: 'Cushion months',
     savingsRate: 'Savings rate',
@@ -223,7 +231,9 @@ export class MonthlySummaryHelper {
         ...(n.days !== 0 ? [row(t.days, fmt.money(n.days))] : []),
         ...(n.locked !== 0 ? [row(t.locked, fmt.money(n.locked))] : []),
         ...(n.receivable !== 0 ? [row(t.receivable, fmt.money(n.receivable))] : []),
+        ...(n.property ? [row(t.property, fmt.money(n.property))] : []),
         ...(n.liabilities !== 0 ? [row(t.debts, `<span style="color:${STATUS_COLORS.bad};">−${fmt.money(n.liabilities)}</span>`)] : []),
+        ...(n.frozen ? [row(t.frozen, `<span style="color:#6b7280;">${fmt.money(n.frozen)}</span>`)] : []),
       ]));
     }
     if (input.health && MonthlySummaryHelper.hasHealth(input.health)) {

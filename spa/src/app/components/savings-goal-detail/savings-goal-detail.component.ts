@@ -16,7 +16,8 @@ import { useAccountsStore } from '../../store/accounts.store';
 import { NO_ACCOUNT } from '../../services/helpers/formatter-helper.service';
 import { SelectInputComponent } from '../inputs/select-input/select-input.component';
 import { AlertService, BreadcrumbService, FormatterHelperService } from '../../services';
-import { GoalStatus, InstallmentStatus, MovementType, ProgressionType } from '../../models/enums';
+import { FinancialInstitutionType, GoalStatus, InstallmentStatus, MovementType, ProgressionType } from '../../models/enums';
+import { LanguageLocales } from '../../constants';
 import { DetailFieldViewModel, InstallmentColumnViewModel, InstallmentRowViewModel, MovementViewModel } from '../../models/view';
 import { NextInstallmentAlertComponent } from '../next-installment-alert/next-installment-alert.component';
 import { InstallmentsTableComponent } from '../installments-table/installments-table.component';
@@ -36,6 +37,7 @@ import { TextAreaInputComponent } from '../inputs/text-area-input/text-area-inpu
 import { ProgressionTypeFormGroup } from '../../models/forms';
 import { ConfirmDialogComponent, ConfirmDialogResult } from '../confirm-dialog/confirm-dialog.component';
 import { SavingsMovementModalComponent } from '../savings-movement-modal/savings-movement-modal.component';
+import { FrozenFundsModalComponent } from '../frozen-funds-modal/frozen-funds-modal.component';
 
 @Component({
   selector: 'app-savings-goal-detail',
@@ -53,6 +55,7 @@ import { SavingsMovementModalComponent } from '../savings-movement-modal/savings
     SelectInputComponent,
     ConfirmDialogComponent,
     SavingsMovementModalComponent,
+    FrozenFundsModalComponent,
     NextInstallmentAlertComponent,
     InstallmentsTableComponent,
     MovementsListComponent,
@@ -64,6 +67,7 @@ import { SavingsMovementModalComponent } from '../savings-movement-modal/savings
 export class SavingsGoalDetailComponent implements OnInit {
   @ViewChild(ConfirmDialogComponent) confirmDialog!: ConfirmDialogComponent;
   @ViewChild(SavingsMovementModalComponent) movementModal!: SavingsMovementModalComponent;
+  @ViewChild(FrozenFundsModalComponent) frozenFundsModal!: FrozenFundsModalComponent;
   private pendingCallback: ((result: ConfirmDialogResult) => void) | null = null;
 
   private destroyRef = inject(DestroyRef);
@@ -351,6 +355,35 @@ export class SavingsGoalDetailComponent implements OnInit {
     const installment = this.installments().find(i => i.id === row.id);
     if (installment) this.openPayModal(installment);
   }
+
+  // Plata retenida en un banco o cooperativa intervenida (#316): solo si sigue abierto y está en una de esas entidades
+  protected canFreeze = computed(() => {
+    const goal = this.goal();
+    if (!goal?.institutionId || goal.statusId === GoalStatus.Cancelled || goal.statusId === GoalStatus.Withdrawn) return false;
+    const type = this.financialInstitutionsStore.financialInstitutionsById().get(goal.institutionId)?.type;
+    return type === FinancialInstitutionType.Bank || type === FinancialInstitutionType.Cooperative;
+  });
+
+  protected openFrozen(): void {
+    const goal = this.goal();
+    if (goal) this.frozenFundsModal.open({ name: goal.name, frozenSince: goal.frozenSince });
+  }
+
+  protected onFrozenConfirmed(frozenSince: string | null): void {
+    const goal = this.goal();
+    if (!goal) return;
+    this.savingsStore.setGoalFrozen(goal.id, frozenSince).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.alertService.showSuccess(this.translate.instant(frozenSince ? 'frozenFunds.frozenSuccess' : 'frozenFunds.releasedSuccess')),
+      error: () => this.alertService.showError(this.translate.instant('frozenFunds.error')),
+    });
+  }
+
+  // 'YYYY-MM-DD' local → "15 dic 2026" (new Date('YYYY-MM-DD') es UTC y puede mostrar el día anterior)
+  protected formatDay = (date: string): string => {
+    const [year, month, day] = date.split('-').map(Number);
+    const locale = LanguageLocales[this.translate.getCurrentLang()] ?? 'en-US';
+    return new Date(year, month - 1, day).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   // Registrar cobro: el ahorro pasa a Withdrawn y deja de sumar al patrimonio
   protected canWithdraw = computed(() => {

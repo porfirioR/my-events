@@ -29,6 +29,7 @@ import {
   UpsertAccountBalancesApiRequest,
 } from '../models/accounts';
 import { MessageModel } from '../models/message.model';
+import { SetFrozenApiRequest, toFrozenSince } from '../models/set-frozen-api-request';
 
 @Controller('accounts')
 @UseGuards(PrivateEndpointGuard)
@@ -108,6 +109,16 @@ export class AccountsController {
       apiRequest.notes ?? null,
     );
     return await this.accountManagerService.updateAccount(request);
+  }
+
+  // Plata retenida en una entidad intervenida (#316)
+  @Put(':id/frozen')
+  async setAccountFrozen(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() apiRequest: SetFrozenApiRequest,
+  ): Promise<AccountModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    return await this.accountManagerService.setAccountFrozen(id, userId, toFrozenSince(apiRequest, new Date().toISOString().slice(0, 10)));
   }
 
   @Delete(':id')

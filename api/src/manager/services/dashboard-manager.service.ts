@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   ACCOUNT_TOKENS,
+  ASSET_TOKENS,
   DASHBOARD_TOKENS,
   FINANCIAL_INSTITUTION_TOKENS,
   IMPORT_TOKENS,
@@ -13,6 +14,7 @@ import { ISavingsDepositAccessService, ISavingsGoalAccessService, ISavingsInstal
 import { IUserFinancialSettingsAccessService, UpsertUserFinancialSettingsAccessRequest, UserFinancialSettingsAccessModel } from '../../access/contract/financial-settings';
 import { ILoanAccessService, ILoanInstallmentAccessService, LoanAccessModel } from '../../access/contract/loans';
 import { IFinancialInstitutionAccessService } from '../../access/contract/financial-institutions';
+import { IAssetAccessService } from '../../access/contract/assets';
 import {
   IImportedMovementAccessService,
   IMyMoneyCategoryMappingAccessService,
@@ -22,17 +24,20 @@ import {
   MyMoneyDescriptionRuleAccessModel,
 } from '../../access/contract/mymoney';
 import {
+  AssetValueHelper,
+  CashFlowForecastHelper,
   DebtsOverviewHelper,
   FinancialHealthHelper,
+  FrozenFundsHelper,
   MaturityCalendarHelper,
   MyMoneyCashflowHelper,
   NetWorthCalculatorHelper,
   NetWorthHistoryHelper,
 } from '../../utility/helpers';
-import { LoanDirection, NetWorthLiquidity, ProgressionType } from '../../utility/enums';
+import { CashFlowEventType, LoanDirection, MaturityEventType, NetWorthLiquidity, ProgressionType } from '../../utility/enums';
 import { CashflowCategory, CashflowMonth, CashflowMovement, CashflowRule } from '../../utility/helpers/mymoney-cashflow.helper';
 import { DashboardSummaryModel } from '../models/dashboard/dashboard-summary.model';
-import { NetWorthCurrencyModel, NetWorthInstitutionModel, NetWorthItemModel, NetWorthSummaryModel } from '../models/dashboard/net-worth-summary.model';
+import { NetWorthCurrencyModel, NetWorthFrozenItemModel, NetWorthInstitutionModel, NetWorthItemModel, NetWorthSummaryModel } from '../models/dashboard/net-worth-summary.model';
 import { NetWorthHistoryCurrencyModel, NetWorthHistoryModel, NetWorthHistoryPointModel } from '../models/dashboard/net-worth-history.model';
 import { MaturityCalendarModel, MaturityEventModel, MaturityMonthModel } from '../models/dashboard/maturity-calendar.model';
 import { DebtsLoanModel, DebtsOverviewModel } from '../models/dashboard/debts-overview.model';
@@ -41,6 +46,7 @@ import { UpsertFinancialSettingsRequest } from '../models/dashboard/upsert-finan
 import { SavingsOverviewGoalModel, SavingsOverviewInstallmentModel, SavingsOverviewModel, SavingsOverviewTotalModel } from '../models/dashboard/savings-overview.model';
 import { AccountOverviewModel, AccountsOverviewModel, AccountsOverviewTotalModel } from '../models/dashboard/accounts-overview.model';
 import { MonthlyCashflowCategoryModel, MonthlyCashflowModel, MonthlyCashflowTotalsModel } from '../models/dashboard/monthly-cashflow.model';
+import { CashFlowDataSource, CashFlowEventModel, CashFlowForecastModel, CashFlowMonthModel } from '../models/dashboard/cash-flow-forecast.model';
 
 // Meses del gráfico de evolución del patrimonio (#229): por defecto 12, como máximo 36
 const NET_WORTH_HISTORY_DEFAULT_MONTHS = 12;
@@ -63,6 +69,11 @@ const INSTALLMENT_PENDING = 1;
 const INSTALLMENT_PAID = 2;
 const INSTALLMENT_SKIPPED = 3;
 const MONTHLY_TOP_CATEGORIES = 10;
+// Proyección de lo disponible (#307): 12 meses por defecto, hasta 24
+const FORECAST_DEFAULT_MONTHS = 12;
+const FORECAST_MAX_MONTHS = 24;
+// Préstamos en curso (Active, Paused)
+const LOAN_STATUSES_ACTIVE = [1, 3];
 // Idiomas del resumen mensual por email (#263)
 const SUMMARY_LANGUAGES = ['es', 'en'];
 
@@ -107,6 +118,9 @@ export class DashboardManagerService {
 
     @Inject(FINANCIAL_INSTITUTION_TOKENS.ACCESS_SERVICE)
     private readonly financialInstitutionAccessService: IFinancialInstitutionAccessService,
+
+    @Inject(ASSET_TOKENS.ACCESS_SERVICE)
+    private readonly assetAccessService: IAssetAccessService,
   ) {}
 
   public getSummary = async (userId: number): Promise<DashboardSummaryModel> => {
@@ -122,12 +136,15 @@ export class DashboardManagerService {
   };
 
   // Patrimonio a partir de saldos: último snapshot de cada cuenta activa + ahorros + préstamos pendientes
-  public getNetWorth = async (userId: number): Promise<NetWorthSummaryModel> => {
-    const [accounts, savingsGoals, loans, institutions] = await Promise.all([
+  // + bienes con su valor de today (#308; sin today, el día UTC del servidor)
+  public getNetWorth = async (userId: number, today?: string): Promise<NetWorthSummaryModel> => {
+    const date = today ?? new Date().toISOString().slice(0, 10);
+    const [accounts, savingsGoals, loans, institutions, assets] = await Promise.all([
       this.accountAccessService.getAll(userId),
       this.savingsGoalAccessService.getAll(userId),
       this.loanAccessService.getAll(userId),
       this.financialInstitutionAccessService.getAll(userId),
+      this.assetAccessService.getAll(userId),
     ]);
 
     const activeAccounts = accounts.filter(a => a.isActive);
@@ -142,6 +159,7 @@ export class DashboardManagerService {
         institutionId: a.institutionId,
         currencyId: a.currencyId,
         balance: latestByAccount.get(a.id).balance,
+        frozenSince: FrozenFundsHelper.isFrozenAt(a.frozenSince, date) ? a.frozenSince : null,
       })),
       savings: savingsGoals.map(g => ({
         id: g.id,
@@ -153,6 +171,7 @@ export class DashboardManagerService {
         currentAmount: g.currentAmount,
         expectedEndDate: this.toDateKey(g.expectedEndDate),
         payoutDate: this.toDateKey(g.payoutDate),
+        frozenSince: FrozenFundsHelper.isFrozenAt(g.frozenSince, date) ? g.frozenSince : null,
       })),
       // En préstamos la entidad es loanEntityId (la columna no se renombró al generalizar a entidades financieras)
       loans: loans.map(l => ({
@@ -165,6 +184,10 @@ export class DashboardManagerService {
         currentBalance: l.currentBalance,
         expectedEndDate: this.toDateKey(l.expectedEndDate),
       })),
+      assets: assets.flatMap(a => {
+        const value = AssetValueHelper.valueAt(a, date);
+        return value === null ? [] : [{ id: a.id, name: a.name, currencyId: a.currencyId, value }];
+      }),
     });
 
     const institutionNames = new Map(institutions.map(i => [i.id, i.name]));
@@ -190,6 +213,16 @@ export class DashboardManagerService {
         )),
         c.byLiquidity,
         c.byType,
+        c.frozen,
+        c.frozenItems.map(x => new NetWorthFrozenItemModel(
+          x.type,
+          x.sourceId,
+          x.name,
+          x.institutionId,
+          x.institutionId === null ? null : institutionNames.get(x.institutionId) ?? null,
+          x.amount,
+          x.frozenSince,
+        )),
       )),
       lastSnapshotDate,
       activeAccounts.length - accountsWithBalance.length,
@@ -200,10 +233,11 @@ export class DashboardManagerService {
   // Mismas cuentas que el patrimonio actual (las activas), así el último punto coincide con el dashboard
   public getNetWorthHistory = async (userId: number, today: string, months?: number): Promise<NetWorthHistoryModel> => {
     const count = Math.min(Math.max(Math.trunc(months ?? NET_WORTH_HISTORY_DEFAULT_MONTHS) || NET_WORTH_HISTORY_DEFAULT_MONTHS, 1), NET_WORTH_HISTORY_MAX_MONTHS);
-    const [accounts, savingsGoals, loans] = await Promise.all([
+    const [accounts, savingsGoals, loans, assets] = await Promise.all([
       this.accountAccessService.getAll(userId),
       this.savingsGoalAccessService.getAll(userId),
       this.loanAccessService.getAll(userId),
+      this.assetAccessService.getAll(userId),
     ]);
     const activeAccounts = accounts.filter(a => a.isActive);
     const [snapshots, deposits, paidInstallments] = await Promise.all([
@@ -215,7 +249,7 @@ export class DashboardManagerService {
     const currencies = NetWorthHistoryHelper.build({
       months: NetWorthHistoryHelper.lastMonths(today, count),
       today,
-      accounts: activeAccounts.map(a => ({ id: a.id, name: a.name, institutionId: a.institutionId, currencyId: a.currencyId })),
+      accounts: activeAccounts.map(a => ({ id: a.id, name: a.name, institutionId: a.institutionId, currencyId: a.currencyId, frozenSince: a.frozenSince })),
       snapshots: snapshots.map(s => ({ accountId: s.accountId, snapshotDate: s.snapshotDate, balance: s.balance })),
       savings: savingsGoals.map(g => ({
         id: g.id,
@@ -225,6 +259,7 @@ export class DashboardManagerService {
         progressionTypeId: g.progressionTypeId,
         statusId: g.statusId,
         payoutDate: this.toDateKey(g.payoutDate),
+        frozenSince: g.frozenSince,
       })),
       deposits: deposits.map(d => ({ savingsGoalId: d.savingsGoalId, date: this.toDateKey(d.depositDate), amount: d.amount, movementType: d.movementType })),
       // En préstamos la entidad es loanEntityId
@@ -244,6 +279,7 @@ export class DashboardManagerService {
         paidDate: this.toDateKey(i.paidDate ?? i.dueDate) ?? '',
         principalAmount: i.principalAmount,
       })),
+      assets: assets.map(a => ({ ...a })),
     });
 
     const firstBalanceMonth = snapshots.map(s => s.snapshotDate).sort()[0]?.slice(0, 7) ?? null;
@@ -266,7 +302,8 @@ export class DashboardManagerService {
     const installments = await this.getPendingInstallments(loans);
 
     const calendar = MaturityCalendarHelper.build({
-      savings: savingsGoals.map(g => ({
+      // Lo retenido en una entidad intervenida (#316) no tiene fecha de cobro: no vence ni se cobra
+      savings: savingsGoals.filter(g => !FrozenFundsHelper.isFrozenAt(g.frozenSince, today)).map(g => ({
         id: g.id,
         name: g.name,
         institutionId: g.institutionId,
@@ -395,7 +432,7 @@ export class DashboardManagerService {
     // Con una semana de margen, para relacionar aportes con la transferencia que los pagó (ver el helper)
     const importedRange = MyMoneyCashflowHelper.range(importedMonths, 7);
     const [netWorth, settings, savingsGoals, loans, movements, mappings, rules] = await Promise.all([
-      this.getNetWorth(userId),
+      this.getNetWorth(userId, today),
       this.getFinancialSettings(userId),
       this.savingsGoalAccessService.getAll(userId),
       this.loanAccessService.getAll(userId),
@@ -455,6 +492,120 @@ export class DashboardManagerService {
       importedMonths,
       cashflow.months.filter(m => m.movementCount === 0).map(m => m.month),
       movements.length > 0 ? cashflow.monthlyNetConsumption : null,
+    );
+  };
+
+  // ==================== PROYECCIÓN DE LO DISPONIBLE (#307) ====================
+
+  /**
+   * Cuánto va a haber disponible cada mes, en guaraníes. Reusa los mismos datos que el dashboard:
+   * - Saldo de partida: el "Disponible hoy" del patrimonio, a la fecha del último saldo cargado (o el 1 del mes)
+   * - Ingreso y gasto: los promedios de los indicadores (MyMoney o parámetros manuales)
+   * - Cuotas de préstamos que debo y de ahorros bloqueados, por vencimiento (pagadas o no desde la fecha de partida)
+   * - Entradas: vencimientos de ahorros bloqueados, ruedas y cobros de préstamos otorgados del calendario
+   */
+  public getCashFlowForecast = async (userId: number, today: string, months?: number): Promise<CashFlowForecastModel> => {
+    const count = Math.min(Math.max(Math.trunc(months ?? FORECAST_DEFAULT_MONTHS) || FORECAST_DEFAULT_MONTHS, 1), FORECAST_MAX_MONTHS);
+    const [netWorth, health, calendar, savingsGoals, loans] = await Promise.all([
+      this.getNetWorth(userId, today),
+      this.getFinancialHealth(userId, today),
+      this.getMaturityCalendar(userId, today),
+      this.savingsGoalAccessService.getAll(userId),
+      this.loanAccessService.getAll(userId),
+    ]);
+
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const balanceDate = netWorth.lastSnapshotDate;
+    // Un saldo de este mes es el punto de partida; uno viejo no se sabe qué pasó después: se parte del 1 del mes
+    const startDate = balanceDate !== null && balanceDate >= monthStart ? balanceDate : monthStart;
+    const monthKeys = CashFlowForecastHelper.monthsFrom(startDate, count);
+    const endDate = CashFlowForecastHelper.monthEnd(monthKeys[monthKeys.length - 1]);
+
+    // Ahorros en guaraníes que todavía se pagan, y que la plata deja de estar disponible al aportarla
+    const lockedGoals = savingsGoals.filter(g =>
+      g.currencyId === HEALTH_CURRENCY_ID
+      && !SAVINGS_STATUSES_CLOSED.includes(g.statusId)
+      // Retenido (#316): no se le aporta ni se cobra
+      && !FrozenFundsHelper.isFrozenAt(g.frozenSince, today)
+      && NetWorthCalculatorHelper.getSavingsLiquidity(g.progressionTypeId) !== NetWorthLiquidity.Immediate);
+    const borrowed = loans.filter(l =>
+      l.currencyId === HEALTH_CURRENCY_ID && l.direction !== LoanDirection.Lent && LOAN_STATUSES_ACTIVE.includes(l.statusId));
+    const [loanInstallments, savingsInstallments, pendingLoanInstallments] = await Promise.all([
+      this.loanInstallmentAccessService.getDueBetweenByLoanIds(borrowed.map(l => l.id), startDate, endDate),
+      this.savingsInstallmentAccessService.getDueBetweenByGoalIds(lockedGoals.map(g => g.id), startDate, endDate),
+      this.loanInstallmentAccessService.getPendingByLoanIds(borrowed.map(l => l.id)),
+    ]);
+
+    const loanNames = new Map(borrowed.map(l => [l.id, l.name]));
+    const goalNames = new Map(lockedGoals.map(g => [g.id, g.name]));
+    // Un ahorro de retiro inmediato que "vence" ya está en el disponible: no entra de nuevo
+    const lockedGoalIds = new Set(savingsGoals
+      .filter(g => NetWorthCalculatorHelper.getSavingsLiquidity(g.progressionTypeId) !== NetWorthLiquidity.Immediate)
+      .map(g => g.id));
+    const inflowTypes: Partial<Record<MaturityEventType, CashFlowEventType>> = {
+      [MaturityEventType.SavingsMaturity]: CashFlowEventType.SavingsMaturity,
+      [MaturityEventType.RotatingPayout]: CashFlowEventType.RotatingPayout,
+      [MaturityEventType.LentCollection]: CashFlowEventType.LentCollection,
+    };
+
+    const events = [
+      ...loanInstallments.map(i => ({
+        date: this.toDateKey(i.dueDate) ?? '', type: CashFlowEventType.LoanPayment, name: loanNames.get(i.loanId) ?? '', amount: Number(i.totalAmount),
+      })),
+      ...savingsInstallments.map(i => ({
+        date: this.toDateKey(i.dueDate) ?? '', type: CashFlowEventType.SavingsContribution, name: goalNames.get(i.savingsGoalId) ?? '', amount: Number(i.amount),
+      })),
+      ...calendar.months.flatMap(m => m.events)
+        .filter(e => e.currencyId === HEALTH_CURRENCY_ID && inflowTypes[e.type] !== undefined)
+        .filter(e => e.type === MaturityEventType.LentCollection || lockedGoalIds.has(e.sourceId))
+        .map(e => ({ date: e.date, type: inflowTypes[e.type]!, name: e.name, amount: Number(e.amount) })),
+    ].filter(e => e.date !== '');
+
+    const source: CashFlowDataSource = health.source === 'imported'
+      ? 'imported'
+      : health.monthlyNetIncome !== null || health.monthlyEssentialExpense !== null ? 'manual' : 'none';
+    // Con MyMoney, todo el consumo (menos reintegros); a mano solo se conoce el gasto esencial
+    const monthlySpending = source === 'imported' ? health.monthlyNetConsumption ?? health.monthlyEssentialExpense : health.monthlyEssentialExpense;
+    const thresholds = health.thresholds;
+
+    const forecast = CashFlowForecastHelper.build({
+      months: monthKeys,
+      startDate,
+      openingBalance: health.liquidImmediate,
+      monthlyIncome: health.monthlyNetIncome,
+      monthlySpending,
+      monthlyEssentialExpense: health.monthlyEssentialExpense,
+      cushionGreenMonths: thresholds.cushionGreenMonths,
+      cushionYellowMonths: thresholds.cushionYellowMonths,
+      events,
+    });
+
+    const overdue = pendingLoanInstallments.filter(i => {
+      const due = this.toDateKey(i.dueDate);
+      return due !== null && due < startDate;
+    });
+
+    return new CashFlowForecastModel(
+      HEALTH_CURRENCY_ID,
+      source,
+      startDate,
+      balanceDate,
+      balanceDate !== null && balanceDate < monthStart,
+      health.liquidImmediate,
+      health.monthlyNetIncome,
+      monthlySpending,
+      health.monthlyEssentialExpense,
+      thresholds.cushionGreenMonths,
+      thresholds.cushionYellowMonths,
+      forecast.months.map(m => new CashFlowMonthModel(
+        m.month, m.opening, m.income, m.spending, m.debtPayments, m.savingsContributions, m.inflows, m.closing, m.cushionMonths, m.status,
+        m.events.map(e => new CashFlowEventModel(e.date, e.type, e.name, e.amount)),
+      )),
+      forecast.lowestMonth,
+      forecast.lowestBalance,
+      forecast.firstNegativeMonth,
+      overdue.length,
+      overdue.reduce((sum, i) => sum + Number(i.totalAmount), 0),
     );
   };
 

@@ -123,3 +123,55 @@ describe('NetWorthHistoryHelper', () => {
     expect(result.find(c => c.currencyId === PYG)!.points.map(p => p.total)).toEqual([1000, 1000, 1000]);
   });
 });
+
+describe('NetWorthHistoryHelper with assets (#308)', () => {
+  const car = {
+    id: 9,
+    name: 'Auto',
+    currencyId: PYG,
+    purchaseDate: '2026-10-10',
+    purchasePrice: 1200,
+    valuationMethod: 2,
+    currentValue: null,
+    annualDepreciationPercentage: 10,
+    soldDate: null as string | null,
+  };
+
+  it('counts the asset from the purchase, with its value at each month, outside of the liquid money', () => {
+    const points = pointsOf(emptyInput({ assets: [car] }));
+    expect(points.map(p => [p.month, p.total, p.liquid])).toEqual([
+      ['2026-09', 0, 0],
+      // fin de octubre: menos de un mes desde la compra
+      ['2026-10', 1200, 0],
+      // hoy (15/11): un mes completo → 1200 × 0,9^(1/12)
+      ['2026-11', Math.round(1200 * Math.pow(0.9, 1 / 12)), 0],
+    ]);
+  });
+
+  it('stops counting it once sold', () => {
+    const points = pointsOf(emptyInput({ assets: [{ ...car, soldDate: '2026-11-01' }] }));
+    expect(points.map(p => p.total)).toEqual([0, 1200, 0]);
+  });
+});
+
+describe('NetWorthHistoryHelper with frozen funds (#316)', () => {
+  it('stops counting a frozen account from the month it was frozen', () => {
+    const points = pointsOf(emptyInput({
+      accounts: [{ id: 1, name: 'Caja', institutionId: 1, currencyId: PYG, frozenSince: '2026-10-20' }],
+      snapshots: [{ accountId: 1, snapshotDate: '2026-09-01', balance: 1000 }],
+    }));
+    expect(points.map(p => [p.month, p.total, p.liquid])).toEqual([
+      ['2026-09', 1000, 1000],
+      ['2026-10', 0, 0], // al cierre de octubre ya estaba retenida
+      ['2026-11', 0, 0],
+    ]);
+  });
+
+  it('stops counting frozen savings from the month they were frozen', () => {
+    const points = pointsOf(emptyInput({
+      savings: [{ id: 1, name: 'Fondo', institutionId: 1, currencyId: PYG, progressionTypeId: 9, statusId: 1, payoutDate: null, frozenSince: '2026-11-01' }],
+      deposits: [{ savingsGoalId: 1, date: '2026-09-05', amount: 500, movementType: 1 }],
+    }));
+    expect(points.map(p => p.total)).toEqual([500, 500, 0]);
+  });
+});

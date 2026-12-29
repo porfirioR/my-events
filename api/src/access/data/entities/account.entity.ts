@@ -6,6 +6,7 @@ export interface AccountEntity {
   name: string;
   type: number;
   isactive: boolean;
+  frozensince: string | null;
   notes: string | null;
   datecreated: string;
   dateupdated: string;

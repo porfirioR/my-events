@@ -134,6 +134,13 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () => import('./components/glossary/glossary.component').then((x) => x.GlossaryComponent),
       },
+      // Proyección de lo disponible (#307)
+      {
+        path: 'cash-flow-forecast',
+        title: 'Cash flow forecast',
+        canActivate: [authGuard],
+        loadComponent: () => import('./components/cash-flow-forecast/cash-flow-forecast.component').then((x) => x.CashFlowForecastComponent),
+      },
       {
         path: 'debts',
         title: 'Debts',
@@ -167,6 +174,30 @@ export const routes: Routes = [
             title: 'Edit Account',
             canDeactivate: [WarningUnsavedChanges],
             loadComponent: () => import('./components/upsert-account/upsert-account.component').then((x) => x.UpsertAccountComponent)
+          },
+        ],
+      },
+      // Bienes no financieros (#308)
+      {
+        path: 'assets',
+        canActivate: [authGuard],
+        children: [
+          {
+            path: '',
+            title: 'Assets',
+            loadComponent: () => import('./components/assets-list/assets-list.component').then((x) => x.AssetsListComponent)
+          },
+          {
+            path: 'create',
+            title: 'New Asset',
+            canDeactivate: [WarningUnsavedChanges],
+            loadComponent: () => import('./components/upsert-asset/upsert-asset.component').then((x) => x.UpsertAssetComponent)
+          },
+          {
+            path: ':id/edit',
+            title: 'Edit Asset',
+            canDeactivate: [WarningUnsavedChanges],
+            loadComponent: () => import('./components/upsert-asset/upsert-asset.component').then((x) => x.UpsertAssetComponent)
           },
         ],
       },

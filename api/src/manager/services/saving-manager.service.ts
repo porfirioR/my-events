@@ -26,6 +26,7 @@ import {
 } from '../models/savings';
 import { SavingsCalculatorHelper } from '../../utility/helpers/savings-calculator.helper';
 import { SavingsMovementHelper } from '../../utility/helpers/savings-movement.helper';
+import { FrozenFundsHelper } from '../../utility/helpers/frozen-funds.helper';
 import { ACCOUNT_TOKENS, FINANCIAL_INSTITUTION_TOKENS, SAVINGS_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { AccountManagerService } from './account-manager.service';
 import { IFinancialInstitutionAccessService } from '../../access/contract/financial-institutions';
@@ -302,6 +303,25 @@ export class SavingsManagerService {
   public getSavingsGoalsByStatus = async (userId: number, statusId: number): Promise<SavingsGoalModel[]> => {
     const accessModelList = await this.savingsGoalAccessService.getByStatus(userId, statusId);
     return accessModelList.map(this.mapGoalAccessModelToModel);
+  };
+
+  /**
+   * Marca la plata del ahorro como retenida en una entidad intervenida desde frozenSince (#316), o la libera con null.
+   * Liberar siempre se puede; retener solo si el ahorro está en un banco o una cooperativa
+   */
+  public setSavingsGoalFrozen = async (id: number, userId: number, frozenSince: string | null): Promise<SavingsGoalModel> => {
+    const goal = await this.savingsGoalAccessService.getById(id, userId);
+    if (frozenSince !== null) {
+      if (!FrozenFundsHelper.isValidDate(frozenSince)) throw new BadRequestException(`Invalid date "${frozenSince}", expected YYYY-MM-DD`);
+      const institution = goal.institutionId
+        ? await this.financialInstitutionAccessService.getById(goal.institutionId, userId)
+        : null;
+      if (!FrozenFundsHelper.canFreeze(institution?.type)) {
+        throw new BadRequestException('Only savings at a bank or cooperative can be marked as frozen');
+      }
+    }
+    const updated = await this.savingsGoalAccessService.setFrozen(id, userId, frozenSince);
+    return this.mapGoalAccessModelToModel(updated);
   };
 
   /**
@@ -811,6 +831,7 @@ export class SavingsManagerService {
       accessModel.plannedDestination,
       accessModel.paidInstallmentsCount,
       accessModel.payoutAccountId,
+      accessModel.frozenSince,
     );
   };
 

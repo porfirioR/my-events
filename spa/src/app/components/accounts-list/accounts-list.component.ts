@@ -7,6 +7,7 @@ import { AlertService, FormatterHelperService } from '../../services';
 import { AccountApiModel } from '../../models/api/accounts';
 import { AccountType, AccountTypeIcons, AccountTypeLabels, FinancialInstitutionType, FinancialInstitutionTypeIcons } from '../../models/enums';
 import { ConfirmDialogComponent, ConfirmDialogResult } from '../confirm-dialog/confirm-dialog.component';
+import { FrozenFundsModalComponent } from '../frozen-funds-modal/frozen-funds-modal.component';
 import { LanguageLocales } from '../../constants';
 
 interface AccountGroup {
@@ -20,11 +21,13 @@ interface AccountGroup {
   selector: 'app-accounts-list',
   templateUrl: './accounts-list.component.html',
   styleUrls: ['./accounts-list.component.css'],
-  imports: [CommonModule, RouterModule, TranslateModule, ConfirmDialogComponent],
+  imports: [CommonModule, RouterModule, TranslateModule, ConfirmDialogComponent, FrozenFundsModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountsListComponent implements OnInit {
   @ViewChild(ConfirmDialogComponent) confirmDialog!: ConfirmDialogComponent;
+  @ViewChild(FrozenFundsModalComponent) frozenFundsModal!: FrozenFundsModalComponent;
+  private frozenAccount: AccountApiModel | null = null;
   private pendingCallback: ((result: ConfirmDialogResult) => void) | null = null;
 
   private router = inject(Router);
@@ -67,11 +70,12 @@ export class AccountsListComponent implements OnInit {
       .sort((a, b) => a.institutionName.localeCompare(b.institutionName));
   });
 
-  // Total líquido de las cuentas activas, por moneda (no se suman monedas distintas)
+  // Total líquido de las cuentas activas, por moneda (no se suman monedas distintas).
+  // Lo retenido en una entidad intervenida (#316) no es líquido
   protected totalsByCurrency = computed(() => {
     const totals = new Map<number, number>();
     this.accountsStore.activeAccounts().forEach(account => {
-      if (account.currentBalance === null) return;
+      if (account.currentBalance === null || account.frozenSince) return;
       totals.set(account.currencyId, (totals.get(account.currencyId) ?? 0) + account.currentBalance);
     });
     return [...totals.entries()].map(([currencyId, total]) => ({ currencyId, total }));
@@ -98,6 +102,34 @@ export class AccountsListComponent implements OnInit {
   protected editAccount(account: AccountApiModel): void {
     this.router.navigate(['/accounts', account.id, 'edit']);
   }
+
+  // Solo bancos y cooperativas pueden ser intervenidos (#316)
+  protected canFreeze = (account: AccountApiModel): boolean => {
+    const type = this.financialInstitutionsStore.financialInstitutionsById().get(account.institutionId)?.type;
+    return type === FinancialInstitutionType.Bank || type === FinancialInstitutionType.Cooperative;
+  };
+
+  protected openFrozen(account: AccountApiModel): void {
+    this.frozenAccount = account;
+    this.frozenFundsModal.open({ name: account.name, frozenSince: account.frozenSince });
+  }
+
+  protected onFrozenConfirmed(frozenSince: string | null): void {
+    const account = this.frozenAccount;
+    this.frozenAccount = null;
+    if (!account) return;
+    this.accountsStore.setAccountFrozen(account.id, frozenSince).subscribe({
+      next: () => this.alertService.showSuccess(this.translate.instant(frozenSince ? 'frozenFunds.frozenSuccess' : 'frozenFunds.releasedSuccess')),
+      error: () => this.alertService.showError(this.translate.instant('frozenFunds.error')),
+    });
+  }
+
+  // 'YYYY-MM-DD' → "15 dic 2026"
+  protected formatDay = (date: string): string => {
+    const [year, month, day] = date.split('-').map(Number);
+    const locale = LanguageLocales[this.translate.getCurrentLang()] ?? 'en-US';
+    return new Date(year, month - 1, day).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   protected onConfirmResult(result: ConfirmDialogResult): void {
     this.pendingCallback?.(result);

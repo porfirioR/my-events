@@ -11,5 +11,7 @@ export class AccountApiModel {
     // Saldo actual = último snapshot; null si todavía no se cargó ningún mes
     public currentBalance: number | null,
     public lastSnapshotDate: string | null,
+    // Retenida en un banco o cooperativa intervenida desde esa fecha (#316); null = no retenida
+    public frozenSince: string | null = null,
   ) {}
 }

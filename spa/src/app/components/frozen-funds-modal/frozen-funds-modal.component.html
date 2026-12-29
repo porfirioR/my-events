@@ -1,0 +1,44 @@
+@if (visible() && data(); as d) {
+<dialog class="modal modal-open" aria-labelledby="frozen-funds-title">
+  <div class="modal-box">
+    <h3 id="frozen-funds-title" class="font-bold text-lg mb-2 flex items-center gap-2">
+      <i class="fas text-slate-500" [class.fa-snowflake]="d.frozenSince === null" [class.fa-unlock]="d.frozenSince !== null" aria-hidden="true"></i>
+      {{ (d.frozenSince === null ? 'frozenFunds.freezeTitle' : 'frozenFunds.releaseTitle') | translate }}
+    </h3>
+    <p class="text-sm text-base-content/70 mb-4">{{ d.name }}</p>
+
+    <form [formGroup]="form" (submit)="submit($event)" class="space-y-4">
+      @if (d.frozenSince === null) {
+        <ul class="text-sm space-y-2 text-base-content/80" role="list">
+          <li class="flex gap-2"><i class="fas fa-scale-balanced mt-0.5 text-base-content/50" aria-hidden="true"></i>{{ 'frozenFunds.effectNetWorth' | translate }}</li>
+          <li class="flex gap-2"><i class="fas fa-wallet mt-0.5 text-base-content/50" aria-hidden="true"></i>{{ 'frozenFunds.effectAvailable' | translate }}</li>
+          <li class="flex gap-2"><i class="fas fa-eye mt-0.5 text-base-content/50" aria-hidden="true"></i>{{ 'frozenFunds.effectVisible' | translate }}</li>
+        </ul>
+
+        <app-date-input
+          formControlName="frozenSince"
+          [label]="'frozenFunds.since' | translate"
+          id="frozenSince"
+          name="frozenSince"
+        />
+        @if (isFuture()) {
+          <p class="text-xs text-error" role="alert">{{ 'frozenFunds.futureDate' | translate }}</p>
+        }
+      } @else {
+        <p class="text-sm text-base-content/80">{{ 'frozenFunds.releaseMessage' | translate }}</p>
+      }
+
+      <div class="modal-action">
+        <button type="button" class="btn btn-outline btn-primary" (click)="close()">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="d.frozenSince === null && (form.invalid || isFuture())">
+          <i class="fas mr-1" [class.fa-snowflake]="d.frozenSince === null" [class.fa-unlock]="d.frozenSince !== null" aria-hidden="true"></i>
+          {{ (d.frozenSince === null ? 'frozenFunds.freezeButton' : 'frozenFunds.releaseButton') | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+  <div class="modal-backdrop" (click)="close()"></div>
+</dialog>
+}

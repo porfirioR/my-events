@@ -27,5 +27,8 @@ export class SavingsGoalModel {
     public readonly paidInstallmentsCount: number = 0,
     // Cuenta donde se acreditó el cobro (null si no se eligió)
     public readonly payoutAccountId: number | null = null,
+    // Desde cuándo está retenido en una entidad intervenida (#316, 'YYYY-MM-DD'); null = no retenido.
+    // Lo retenido no suma al patrimonio ni cuenta como disponible
+    public readonly frozenSince: string | null = null,
   ) {}
 }

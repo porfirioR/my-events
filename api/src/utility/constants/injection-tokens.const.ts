@@ -65,6 +65,12 @@ export const ACCOUNT_TOKENS = {
   MANAGER_SERVICE: Symbol('IAccountManagerService'),
 } as const;
 
+// Bienes no financieros (#308)
+export const ASSET_TOKENS = {
+  ACCESS_SERVICE: Symbol('IAssetAccessService'),
+  MANAGER_SERVICE: Symbol('IAssetManagerService'),
+} as const;
+
 // Tareas programadas que dispara el workflow de GitHub (#263)
 export const JOBS_TOKENS = {
   MONTHLY_SUMMARY_MANAGER_SERVICE: Symbol('IMonthlySummaryManagerService'),

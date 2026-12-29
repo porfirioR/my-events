@@ -51,6 +51,7 @@ describe('DashboardManagerService (conector de Claude, #300)', () => {
     {} as never,
     {} as never,
     access.institutions as never,
+    { getAll: jest.fn().mockResolvedValue([]) } as never,
   );
 
   beforeEach(() => jest.clearAllMocks());

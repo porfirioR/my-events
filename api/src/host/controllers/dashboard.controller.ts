@@ -6,6 +6,7 @@ import { DashboardSummaryModel } from '../../manager/models/dashboard/dashboard-
 import { NetWorthSummaryModel } from '../../manager/models/dashboard/net-worth-summary.model';
 import { NetWorthHistoryModel } from '../../manager/models/dashboard/net-worth-history.model';
 import { MaturityCalendarModel } from '../../manager/models/dashboard/maturity-calendar.model';
+import { CashFlowForecastModel } from '../../manager/models/dashboard/cash-flow-forecast.model';
 import { DebtsOverviewModel } from '../../manager/models/dashboard/debts-overview.model';
 import { FinancialHealthModel, FinancialSettingsModel } from '../../manager/models/dashboard/financial-health.model';
 import { UpsertFinancialSettingsRequest } from '../../manager/models/dashboard/upsert-financial-settings-request';
@@ -27,10 +28,11 @@ export class DashboardController {
     return this.dashboardManagerService.getSummary(userId);
   }
 
+  // today = fecha local del usuario: el valor de los bienes (#308) se calcula a ese día
   @Get('net-worth')
-  async getNetWorth(): Promise<NetWorthSummaryModel> {
+  async getNetWorth(@Query('today') today?: string): Promise<NetWorthSummaryModel> {
     const userId = await this.currentUserService.getCurrentUserId();
-    return this.dashboardManagerService.getNetWorth(userId);
+    return this.dashboardManagerService.getNetWorth(userId, this.toToday(today));
   }
 
   // Evolución mes a mes (#229); months = cantidad de meses hasta el de today (por defecto 12)
@@ -45,6 +47,13 @@ export class DashboardController {
   async getMaturityCalendar(@Query('today') today?: string): Promise<MaturityCalendarModel> {
     const userId = await this.currentUserService.getCurrentUserId();
     return this.dashboardManagerService.getMaturityCalendar(userId, this.toToday(today));
+  }
+
+  // Proyección de lo disponible mes a mes (#307); months = cantidad de meses desde el actual (por defecto 12)
+  @Get('cash-flow-forecast')
+  async getCashFlowForecast(@Query('today') today?: string, @Query('months') months?: string): Promise<CashFlowForecastModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    return this.dashboardManagerService.getCashFlowForecast(userId, this.toToday(today), months ? +months : undefined);
   }
 
   @Get('debts')

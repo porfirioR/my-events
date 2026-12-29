@@ -112,6 +112,22 @@ export const AccountsStore = signalStore(
       );
     },
 
+    // Plata retenida en un banco o cooperativa intervenida (#316): frozenSince null = se liberó
+    setAccountFrozen: (id: number, frozenSince: string | null) => {
+      loadingStore.setLoading();
+      patchState(store, { error: null });
+      return accountApiService.setFrozen(id, frozenSince).pipe(
+        tap(account => {
+          patchState(store, { accounts: store.accounts().map(a => a.id === id ? account : a) });
+          loadingStore.setLoadingSuccess();
+        }),
+        catchError(error => {
+          loadingStore.setLoadingSuccess();
+          throw error;
+        }),
+      );
+    },
+
     deleteAccount: rxMethod<number>(
       pipe(
         tap(() => { loadingStore.setLoading(); }),

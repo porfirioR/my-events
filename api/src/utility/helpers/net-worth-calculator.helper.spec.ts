@@ -211,6 +211,7 @@ describe('NetWorthCalculatorHelper', () => {
         { liquidity: NetWorthLiquidity.Days, amount: 0 },
         { liquidity: NetWorthLiquidity.Locked, amount: 14_400_000 },
         { liquidity: NetWorthLiquidity.Receivable, amount: 0 },
+        { liquidity: NetWorthLiquidity.Property, amount: 0 },
       ]);
       result.byInstitution.forEach(i =>
         expect(i.byLiquidity.reduce((s, l) => s + l.amount, 0)).toBe(i.assets));
@@ -259,5 +260,88 @@ describe('NetWorthCalculatorHelper', () => {
       });
       expect(result.byInstitution[0].items[0].availableDate).toBeNull();
     });
+  });
+});
+
+describe('NetWorthCalculatorHelper with assets (#308)', () => {
+  it('adds assets to the total as property, outside of the money liquidities', () => {
+    const [result] = NetWorthCalculatorHelper.calculate({
+      accounts: [account(ITAU, 1_000_000)],
+      savings: [],
+      loans: [loan(UENO, 400_000)],
+      assets: [{ id: 50, name: 'Auto', currencyId: GUARANI, value: 80_000_000 }],
+    });
+    expect(result.assets).toBe(81_000_000);
+    expect(result.total).toBe(80_600_000);
+    expect(liquidityOf(result, NetWorthLiquidity.Immediate)).toBe(1_000_000);
+    expect(liquidityOf(result, NetWorthLiquidity.Property)).toBe(80_000_000);
+    expect(typeOf(result, NetWorthItemType.Asset)).toBe(80_000_000);
+  });
+
+  it('lists the asset without institution, with its type and no available date', () => {
+    const [result] = NetWorthCalculatorHelper.calculate({
+      accounts: [],
+      savings: [],
+      loans: [],
+      assets: [{ id: 50, name: 'Casa', currencyId: GUARANI, value: 300_000_000 }],
+    });
+    const group = result.byInstitution.find(i => i.institutionId === null)!;
+    expect(group.items).toEqual([
+      { type: NetWorthItemType.Asset, sourceId: 50, name: 'Casa', liquidity: NetWorthLiquidity.Property, amount: 300_000_000, availableDate: null },
+    ]);
+  });
+
+  it('ignores assets with no value left', () => {
+    expect(NetWorthCalculatorHelper.calculate({
+      accounts: [],
+      savings: [],
+      loans: [],
+      assets: [{ id: 50, name: 'Moto', currencyId: GUARANI, value: 0 }],
+    })).toEqual([]);
+  });
+
+  it('always returns every liquidity and type, property and asset last', () => {
+    const [result] = NetWorthCalculatorHelper.calculate({ accounts: [account(ITAU, 1)], savings: [], loans: [] });
+    expect(result.byLiquidity.map(l => l.liquidity).at(-1)).toBe(NetWorthLiquidity.Property);
+    expect(result.byType.map(t => t.type).at(-1)).toBe(NetWorthItemType.Asset);
+    expect(liquidityOf(result, NetWorthLiquidity.Property)).toBe(0);
+  });
+});
+
+describe('NetWorthCalculatorHelper with frozen funds (#316)', () => {
+  it('leaves frozen accounts and savings out of the totals and lists them apart', () => {
+    const frozenFund = { ...savings(UENO, 1_000_000, ProgressionType.MutualFund, 1, GUARANI, { name: 'Fondo' }), frozenSince: '2026-06-01' };
+    const frozenAccount = { ...account(UENO, 300_000, GUARANI, 'Caja'), frozenSince: '2026-06-01' };
+    const [result] = NetWorthCalculatorHelper.calculate({
+      accounts: [account(ITAU, 2_000_000), frozenAccount],
+      savings: [frozenFund],
+      loans: [],
+    });
+    expect(result.total).toBe(2_000_000);
+    expect(result.assets).toBe(2_000_000);
+    expect(liquidityOf(result, NetWorthLiquidity.Immediate)).toBe(2_000_000);
+    expect(liquidityOf(result, NetWorthLiquidity.Days)).toBe(0);
+    expect(result.byInstitution.map(i => i.institutionId)).toEqual([ITAU]);
+    expect(result.frozen).toBe(1_300_000);
+    expect(result.frozenItems).toEqual([
+      { type: NetWorthItemType.Savings, sourceId: frozenFund.id, name: 'Fondo', institutionId: UENO, amount: 1_000_000, frozenSince: '2026-06-01' },
+      { type: NetWorthItemType.Account, sourceId: frozenAccount.id, name: 'Caja', institutionId: UENO, amount: 300_000, frozenSince: '2026-06-01' },
+    ]);
+  });
+
+  it('keeps the currency when everything in it is frozen, with zero total', () => {
+    const [result] = NetWorthCalculatorHelper.calculate({
+      accounts: [{ ...account(UENO, 500_000), frozenSince: '2026-06-01' }],
+      savings: [],
+      loans: [],
+    });
+    expect(result.total).toBe(0);
+    expect(result.frozen).toBe(500_000);
+  });
+
+  it('reports nothing frozen by default', () => {
+    const [result] = NetWorthCalculatorHelper.calculate({ accounts: [account(ITAU, 1)], savings: [], loans: [] });
+    expect(result.frozen).toBe(0);
+    expect(result.frozenItems).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@ import { TextComponent } from '../inputs/text/text.component';
 export const GLOSSARY_TERMS = [
   'netWorth', 'availability', 'owedToYou', 'debts', 'cushion', 'savingsRate', 'debtRate', 'spendingVsTransfer',
   'earnings', 'annualRate', 'cda', 'mutualFund', 'rotatingSavings', 'paymentPlan', 'reviewPayments',
+  'property', 'depreciation', 'cashFlowForecast', 'frozenFunds',
 ] as const;
 
 export type GlossaryTerm = typeof GLOSSARY_TERMS[number];

@@ -24,6 +24,19 @@ export class NetWorthInstitutionModel {
   ) {}
 }
 
+// Plata retenida en una entidad intervenida (#316): no suma al patrimonio, se informa aparte
+export class NetWorthFrozenItemModel {
+  constructor(
+    public type: NetWorthItemType,
+    public sourceId: number,
+    public name: string,
+    public institutionId: number | null,
+    public institutionName: string | null,
+    public amount: number,
+    public frozenSince: string, // 'YYYY-MM-DD'
+  ) {}
+}
+
 export class NetWorthCurrencyModel {
   constructor(
     public currencyId: number,
@@ -33,6 +46,9 @@ export class NetWorthCurrencyModel {
     public byInstitution: NetWorthInstitutionModel[],
     public byLiquidity: { liquidity: NetWorthLiquidity; amount: number }[],
     public byType: { type: NetWorthItemType; amount: number }[],
+    // Retenido (#316): fuera de total y assets
+    public frozen: number = 0,
+    public frozenItems: NetWorthFrozenItemModel[] = [],
   ) {}
 }
 
