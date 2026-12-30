@@ -38,3 +38,4 @@ export { ImportedMovementLinkEntity } from './imported-movement-link.entity';
 export { OAuthClientEntity, OAuthAuthorizationCodeEntity, OAuthGrantEntity, OAuthRefreshTokenEntity } from './oauth.entity';
 export { AssetEntity } from './asset.entity';
 export { CategoryBudgetEntity } from './category-budget.entity';
+export { RecurringExpenseDecisionEntity } from './recurring-expense-decision.entity';

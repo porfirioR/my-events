@@ -1743,3 +1743,26 @@ CREATE TABLE IF NOT EXISTS categorybudgets (
 );
 
 ALTER TABLE categorybudgets DISABLE ROW LEVEL SECURITY;
+
+-- =====================================================
+-- PARTE 41: GASTOS RECURRENTES DETECTADOS EN MYMONEY (#312)
+-- =====================================================
+-- Los gastos recurrentes se detectan al vuelo a partir de importedmovements; acá solo se guarda lo que el
+-- usuario decidió sobre cada uno. recurringkey = id de la categoría de MyMoney | descripción normalizada.
+--   status 0 = sin decidir (solo se le cambió el nombre), 1 = confirmado, 2 = ignorado (no vuelve a aparecer).
+--   name = nombre elegido por el usuario (NULL = el sugerido).
+CREATE TABLE IF NOT EXISTS recurringexpensedecisions (
+    id SERIAL PRIMARY KEY,
+    userid INT NOT NULL,
+    recurringkey VARCHAR(600) NOT NULL,
+    status SMALLINT NOT NULL DEFAULT 0 CHECK (status IN (0, 1, 2)),
+    name VARCHAR(100) NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dateupdated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (userid) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT ux_recurringexpensedecisions_user_key UNIQUE (userid, recurringkey)
+);
+
+ALTER TABLE recurringexpensedecisions DISABLE ROW LEVEL SECURITY;
