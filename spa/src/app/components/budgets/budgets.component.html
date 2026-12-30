@@ -1,0 +1,275 @@
+<!-- Fila de una categoría con tope: nombre, origen, estado, barra con la marca de "hoy" -->
+<ng-template #budgetRow let-c let-compact="compact">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <span class="font-medium text-base-content truncate">{{ categoryName(c.name) }}</span>
+      @if (!compact) {
+        @if (c.isEssential) {
+          <span class="badge badge-ghost badge-sm">{{ 'budgets.essential' | translate }}</span>
+        }
+        <span class="badge badge-outline badge-sm" [title]="(c.origin === 'myEvents' ? 'budgets.originMyEventsHint' : 'budgets.originMyMoneyHint') | translate">
+          <i class="fas mr-1" [ngClass]="c.origin === 'myEvents' ? 'fa-pen' : 'fa-file-import'" aria-hidden="true"></i>
+          {{ (c.origin === 'myEvents' ? 'budgets.originMyEvents' : 'budgets.originMyMoney') | translate }}
+        </span>
+      }
+    </div>
+    <span class="text-sm tabular-nums text-base-content/80 whitespace-nowrap">
+      {{ 'budgets.spentOf' | translate: { spent: formatCurrency(c.spent), budget: formatCurrency(c.amount) } }}
+    </span>
+  </div>
+
+  <div class="bar-track mt-2" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+    [attr.aria-valuenow]="barWidth(c)"
+    [attr.aria-label]="categoryName(c.name) + ': ' + formatPercent(c.percentage) + ' %'">
+    <div class="bar-fill {{ statusView(c.status)?.bar }}" [style.width.%]="barWidth(c)"></div>
+    @if (showPace()) {
+      <span class="pace-marker" [style.left.%]="summary()!.monthProgress" aria-hidden="true"></span>
+    }
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mt-1.5 text-xs">
+    @if (statusView(c.status); as s) {
+      <span class="flex items-center gap-1.5" [ngClass]="s.text">
+        <i class="fas {{ s.icon }}" aria-hidden="true"></i>
+        <span class="text-base-content/80">{{ s.label | translate }} · {{ formatPercent(c.percentage) }} %</span>
+      </span>
+    }
+    <span class="tabular-nums" [ngClass]="c.remaining < 0 ? 'text-error font-medium' : 'text-base-content/70'">
+      {{ (c.remaining < 0 ? 'budgets.exceededBy' : 'budgets.remaining') | translate: { amount: formatCurrency(c.remaining < 0 ? -c.remaining : c.remaining) } }}
+    </span>
+  </div>
+  @if (!compact && isAheadOfPace(c)) {
+    <p class="text-xs text-base-content/70 mt-1 flex items-center gap-1.5">
+      <i class="fas fa-gauge-high text-warning" aria-hidden="true"></i>{{ 'budgets.aheadOfPace' | translate }}
+    </p>
+  }
+</ng-template>
+
+@if (!isSummary() || (summary()?.categories?.length ?? 0) > 0 || isLoading() || hasError()) {
+<section aria-labelledby="budgets-heading"
+  [ngClass]="isSummary() ? 'bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5' : ''">
+
+  <!-- Cabecera -->
+  @if (isSummary()) {
+    <header class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="budgets-heading" class="text-base font-semibold text-base-content flex items-center gap-2">
+          <i class="fas fa-chart-pie text-violet-500" aria-hidden="true"></i>
+          {{ 'budgets.title' | translate }}
+          <app-help-tip text="glossary.terms.budget.definition" position="bottom" />
+        </h2>
+        <p class="text-xs text-base-content/60 mt-1">{{ 'budgets.summarySubtitle' | translate }}</p>
+      </div>
+      <a class="btn btn-sm btn-ghost shrink-0" routerLink="/budgets">
+        {{ 'budgets.seeDetail' | translate }}<i class="fas fa-arrow-right ml-1" aria-hidden="true"></i>
+      </a>
+    </header>
+  } @else {
+    <header class="pb-4 border-b border-base-300 dark:border-base-100 flex flex-wrap items-end justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="budgets-heading" class="text-xl font-semibold text-base-content flex items-center gap-2">
+          <i class="fas fa-chart-pie text-violet-500" aria-hidden="true"></i>
+          {{ 'budgets.title' | translate }}
+          <app-help-tip text="glossary.terms.budget.definition" position="bottom" />
+        </h2>
+        <p class="text-sm text-base-content/60 mt-1">{{ 'budgets.subtitle' | translate }}</p>
+      </div>
+
+      <!-- Selector de mes -->
+      @if (summary(); as s) {
+        <div class="join" role="group" [attr.aria-label]="'budgets.monthSelector' | translate">
+          <button type="button" class="btn btn-sm join-item" (click)="shiftMonth(-1)" [attr.aria-label]="'budgets.previousMonth' | translate">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+          </button>
+          <span class="btn btn-sm join-item pointer-events-none min-w-36" aria-live="polite">{{ formatMonth(s.month) }}</span>
+          <button type="button" class="btn btn-sm join-item" (click)="shiftMonth(1)" [disabled]="isCurrentMonth()" [attr.aria-label]="'budgets.nextMonth' | translate">
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      }
+    </header>
+  }
+
+  @if (isLoading()) {
+    <div class="skeleton h-48 w-full rounded-xl" [ngClass]="isSummary() ? 'mt-5' : 'mt-6'"></div>
+  } @else if (hasError()) {
+    <div class="flex flex-wrap items-center gap-3 text-sm text-error" [ngClass]="isSummary() ? 'mt-5' : 'py-6'">
+      <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{ 'budgets.loadError' | translate }}</span>
+      <button type="button" class="btn btn-sm btn-ghost" (click)="reload()">
+        <i class="fas fa-rotate-right mr-1" aria-hidden="true"></i>{{ 'netWorth.retry' | translate }}
+      </button>
+    </div>
+  } @else if (summary(); as s) {
+    <div [ngClass]="isSummary() ? 'mt-4' : 'py-6'" [class.opacity-60]="budgetsStore.isLoading()">
+
+      @if (s.categories.length === 0) {
+        <a role="note" class="alert alert-info alert-soft text-sm py-2" routerLink="/mymoney">
+          <i class="fas fa-circle-info" aria-hidden="true"></i>
+          <span>{{ 'budgets.noCategories' | translate }}</span>
+        </a>
+      } @else {
+        <!-- Lectura rápida -->
+        @if (headline(); as h) {
+          <p class="flex items-start gap-2 text-sm font-medium" [ngClass]="statusView(h.status)?.text ?? 'text-base-content/70'" role="status">
+            <i class="fas mt-0.5" [ngClass]="statusView(h.status)?.icon ?? 'fa-circle-info'" aria-hidden="true"></i>
+            <span class="text-base-content">{{ h.text }}</span>
+          </p>
+        }
+
+        <!-- Avisos: qué tan completo está el mes importado -->
+        @if (!isSummary()) {
+          <div class="flex flex-col gap-2 mt-3">
+            @switch (s.state) {
+              @case ('inProgress') {
+                <p class="text-xs text-base-content/60 flex items-start gap-1.5">
+                  <i class="fas fa-circle-info mt-0.5" aria-hidden="true"></i>
+                  <span>
+                    @if (s.lastImportedDate && s.lastImportedDate.startsWith(s.month)) {
+                      {{ 'budgets.stateInProgress' | translate: { date: formatDay(s.lastImportedDate), percent: formatPercent(s.monthProgress) } }}
+                    } @else {
+                      {{ 'budgets.stateInProgressNoData' | translate }}
+                    }
+                  </span>
+                </p>
+              }
+              @case ('partial') {
+                <a role="alert" class="alert alert-warning alert-soft text-sm py-2" routerLink="/mymoney">
+                  <i class="fas fa-calendar-xmark" aria-hidden="true"></i>
+                  <span>{{ 'budgets.statePartial' | translate }}</span>
+                </a>
+              }
+              @case ('empty') {
+                <a role="note" class="alert alert-info alert-soft text-sm py-2" routerLink="/mymoney">
+                  <i class="fas fa-circle-info" aria-hidden="true"></i>
+                  <span>{{ 'budgets.stateEmpty' | translate }}</span>
+                </a>
+              }
+            }
+          </div>
+        }
+
+        @if (isSummary()) {
+          <!-- Tarjeta del dashboard: solo las categorías pasadas o cerca del tope -->
+          @if (alerts().length > 0) {
+            <ul class="mt-4 space-y-4" role="list">
+              @for (c of alerts(); track c.categoryExternalId) {
+                <li>
+                  <ng-container *ngTemplateOutlet="budgetRow; context: { $implicit: c, compact: true }" />
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <!-- Total del mes en las categorías con tope -->
+          @if (s.totalBudget > 0) {
+            <div class="mt-5 rounded-xl border border-base-300/60 p-4">
+              <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <span class="text-sm font-medium text-base-content">{{ 'budgets.totalTitle' | translate }}</span>
+                <span class="text-lg font-semibold tabular-nums text-base-content">
+                  {{ 'budgets.spentOf' | translate: { spent: formatCurrency(s.budgetedSpent), budget: formatCurrency(s.totalBudget) } }}
+                </span>
+              </div>
+              <div class="bar-track mt-2" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                [attr.aria-valuenow]="totalPercentage()" [attr.aria-label]="'budgets.totalTitle' | translate">
+                <div class="bar-fill {{ statusView(s.status)?.bar }}" [style.width.%]="totalPercentage()! > 100 ? 100 : totalPercentage()"></div>
+                @if (showPace()) {
+                  <span class="pace-marker" [style.left.%]="s.monthProgress" aria-hidden="true"></span>
+                }
+              </div>
+              <ul class="mt-3 text-xs text-base-content/70 space-y-1" role="list">
+                @if (s.unbudgetedSpent > 0) {
+                  <li>{{ 'budgets.unbudgetedSpent' | translate: { amount: formatCurrency(s.unbudgetedSpent) } }}</li>
+                }
+                @if (s.refunds > 0) {
+                  <li>{{ 'budgets.refundsNote' | translate: { amount: formatCurrency(s.refunds) } }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (budgeted().length > 0) {
+            <!-- Leyenda: cada estado con ícono y texto -->
+            <ul class="flex flex-wrap gap-x-5 gap-y-1 mt-5 text-xs text-base-content/70" role="list">
+              @for (st of statuses; track st.status) {
+                <li class="flex items-center gap-1.5">
+                  <span class="swatch {{ st.bar }}" aria-hidden="true"></span>
+                  <i class="fas {{ st.icon }} {{ st.text }}" aria-hidden="true"></i>{{ st.label | translate }}
+                </li>
+              }
+              @if (showPace()) {
+                <li class="flex items-center gap-1.5">
+                  <span class="pace-legend" aria-hidden="true"></span>
+                  {{ 'budgets.paceLegend' | translate: { percent: formatPercent(s.monthProgress) } }}
+                </li>
+              }
+            </ul>
+
+            <!-- Categorías con tope: las más comprometidas arriba -->
+            <ul class="mt-4 divide-y divide-base-300/60" role="list">
+              @for (c of budgeted(); track c.categoryExternalId) {
+                <li class="py-3 flex items-start gap-3">
+                  <div class="flex-1 min-w-0">
+                    <ng-container *ngTemplateOutlet="budgetRow; context: { $implicit: c, compact: false }" />
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm btn-square shrink-0" (click)="edit(c)"
+                    [attr.aria-label]="'budgets.editLimit' | translate: { name: categoryName(c.name) }" [title]="'budgets.editLimit' | translate: { name: categoryName(c.name) }">
+                    <i class="fas fa-pen" aria-hidden="true"></i>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+
+          <!-- Categorías sin tope -->
+          @if (unbudgeted().length > 0) {
+            <h3 class="text-sm font-semibold text-base-content mt-6">{{ 'budgets.unbudgetedSection' | translate }}</h3>
+            <div class="overflow-x-auto mt-2">
+              <table class="table table-sm w-full">
+                <thead>
+                  <tr>
+                    <th>{{ 'budgets.columnCategory' | translate }}</th>
+                    <th class="text-right">
+                      <span class="inline-flex items-center gap-1">
+                        {{ 'budgets.columnSpent' | translate }}
+                        <app-help-tip text="budgets.columnSpentHelp" position="bottom" />
+                      </span>
+                    </th>
+                    <th class="text-right hidden sm:table-cell">
+                      <span class="inline-flex items-center gap-1">
+                        {{ 'budgets.columnSuggestion' | translate }}
+                        <app-help-tip text="budgets.columnSuggestionHelp" position="bottom" />
+                      </span>
+                    </th>
+                    <th><span class="sr-only">{{ 'budgets.setLimit' | translate }}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of unbudgeted(); track c.categoryExternalId) {
+                    <tr>
+                      <td class="text-base-content">{{ categoryName(c.name) }}</td>
+                      <td class="text-right tabular-nums text-base-content/80 whitespace-nowrap">{{ formatCurrency(c.spent) }}</td>
+                      <td class="text-right tabular-nums text-base-content/60 whitespace-nowrap hidden sm:table-cell">
+                        {{ c.suggestion ? formatCurrency(c.suggestion) : '—' }}
+                      </td>
+                      <td class="text-right">
+                        <button type="button" class="btn btn-ghost btn-xs whitespace-nowrap" (click)="edit(c)">
+                          <i class="fas fa-plus mr-1" aria-hidden="true"></i>{{ 'budgets.setLimit' | translate }}
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      }
+    </div>
+  }
+</section>
+}
+
+@if (!isSummary()) {
+  <app-budget-edit-modal (confirmed)="onConfirmed($event)" />
+}

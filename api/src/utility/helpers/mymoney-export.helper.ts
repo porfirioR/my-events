@@ -20,6 +20,9 @@ export interface MyMoneyCategory {
   active: boolean;
   // Solo en categorías de ahorro; false en el resto
   earnsInterest: boolean;
+  // Tope mensual de MyMoney (#309), solo en categorías de gasto. null = sin tope;
+  // undefined = el export no lo trae (versión anterior de MyMoney) y no se toca lo guardado
+  budget?: number | null;
 }
 
 export interface MyMoneyMovement {
@@ -304,6 +307,11 @@ export class MyMoneyExportHelper {
       if (!MOVEMENT_TYPES.includes(item.type as MyMoneyMovementType)) { errors.add('invalidType', `${path}.type`, { value: describe(item.type) }); ok = false; }
       if (item.active !== undefined && typeof item.active !== 'boolean') { errors.add('invalidBoolean', `${path}.active`, { value: describe(item.active) }); ok = false; }
       if (item.earnsInterest !== undefined && typeof item.earnsInterest !== 'boolean') { errors.add('invalidBoolean', `${path}.earnsInterest`, { value: describe(item.earnsInterest) }); ok = false; }
+      if (item.budget !== undefined && item.budget !== null
+        && (typeof item.budget !== 'number' || !Number.isInteger(item.budget) || item.budget < 0)) {
+        errors.add('invalidAmount', `${path}.budget`, { value: describe(item.budget) });
+        ok = false;
+      }
       if (isNonEmptyString(item.id)) seen.add(item.id);
       if (!ok) return;
       const type = item.type as MyMoneyMovementType;
@@ -313,6 +321,9 @@ export class MyMoneyExportHelper {
         type,
         active: item.active !== false,
         earnsInterest: type === 'saving' && item.earnsInterest === true,
+        ...(type === 'expense' && item.budget !== undefined
+          ? { budget: (item.budget as number | null) || null }
+          : {}),
       });
     });
     return result;

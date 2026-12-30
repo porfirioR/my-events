@@ -7,7 +7,11 @@
             <i class="fas fa-hand-holding-dollar mr-2 text-warning"></i>
             {{ 'loans.title' | translate }}
           </h2>
-          <p class="text-sm text-base-content/60 mt-1">{{ 'loans.subtitle' | translate }}</p>
+          <p class="text-sm text-base-content/60 mt-1">
+            {{ 'loans.subtitle' | translate }}
+            <!-- Plan para salir de deudas (#310), al final de la pantalla de Deudas -->
+            <a class="link link-hover link-primary whitespace-nowrap" routerLink="/debts" fragment="payoff-plan">{{ 'debtPayoff.linkFromLoans' | translate }}</a>
+          </p>
         </div>
 
         <div class="page-toolbar flex items-center gap-2 flex-wrap">

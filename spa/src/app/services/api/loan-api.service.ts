@@ -9,11 +9,18 @@ import {
   CreateLoanApiRequest,
   UpdateLoanApiRequest,
   PayLoanInstallmentApiRequest,
+  PayoffPlanApiModel,
 } from '../../models/api/loans';
 
 @Injectable({ providedIn: 'root' })
 export class LoanApiService {
   private readonly section = 'loans';
+
+  // Plan para salir de deudas (#310): simulación con un extra mensual
+  getPayoffPlan = (extra: number, today: string, currencyId?: number | null): Observable<PayoffPlanApiModel> =>
+    this.httpClient.get<PayoffPlanApiModel>(`${this.section}/payoff-plan`, {
+      params: currencyId ? { extra, today, currencyId } : { extra, today },
+    });
 
   constructor(private readonly httpClient: HttpClient) {}
 

@@ -22,6 +22,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   accounts: 'common.accounts',
   assets: 'common.assets',
   'cash-flow-forecast': 'cashFlowForecast.title',
+  budgets: 'budgets.title',
   maturities: 'maturities.title',
   debts: 'debts.title',
   'oauth/consent': 'oauthConsent.title',

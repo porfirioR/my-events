@@ -21,7 +21,15 @@ import {
   CreateLoanRequest,
   UpdateLoanRequest,
   PayLoanInstallmentRequest,
+  PayoffPlanExcludedLoanModel,
+  PayoffPlanLoanModel,
+  PayoffPlanModel,
+  PayoffPlanMonthModel,
+  PayoffPlanMonthPaymentModel,
+  PayoffPlanStrategyLoanModel,
+  PayoffPlanStrategyModel,
 } from '../models/loans';
+import { DebtPayoffHelper, DebtPayoffLoan, DebtPayoffResult, DebtPayoffStrategy } from '../../utility/helpers/debt-payoff.helper';
 import { LoanCalculatorHelper } from '../../utility/helpers/loan-calculator.helper';
 import { SavingsCalculatorHelper } from '../../utility/helpers/savings-calculator.helper';
 import { AmortizationType } from '../../utility/enums/amortization-type.enum';
@@ -179,6 +187,84 @@ export class LoanManagerService {
   public deleteLoan = async (id: number, userId: number): Promise<void> => {
     await this.loanAccessService.delete(id, userId);
   };
+
+  // ==================== PLAN PARA SALIR DE DEUDAS (#310) ====================
+
+  // Simula avalancha y bola de nieve con un extra mensual contra el cronograma actual, para los préstamos
+  // recibidos en curso de una moneda. Los que tienen cuotas atrasadas o no tienen cronograma van aparte.
+  // No modifica nada.
+  public getPayoffPlan = async (userId: number, today: string, extra: number, currencyId?: number): Promise<PayoffPlanModel> => {
+    if (!Number.isFinite(extra) || extra < 0) throw new BadRequestException('extra must be a number >= 0');
+    const loans = (await this.loanAccessService.getAll(userId)).filter(l =>
+      l.direction !== LoanDirection.Lent && (l.statusId === 1 || l.statusId === 3) && Number(l.currentBalance) > 0);
+    const currencyIds = [...new Set(loans.map(l => l.currencyId))].sort((a, b) => a - b);
+    // Por defecto la moneda con más deuda
+    const debtOf = (id: number) => loans.filter(l => l.currencyId === id).reduce((sum, l) => sum + Number(l.currentBalance), 0);
+    const target = currencyId && currencyIds.includes(currencyId)
+      ? currencyId
+      : [...currencyIds].sort((a, b) => debtOf(b) - debtOf(a))[0] ?? currencyId ?? 0;
+    const inCurrency = loans.filter(l => l.currencyId === target);
+
+    const pending = await this.installmentAccessService.getPendingByLoanIds(inCurrency.map(l => l.id));
+    const dateKey = (date: Date | null) => (date ? new Date(date).toISOString().slice(0, 10) : null);
+    const included: { loan: (typeof inCurrency)[number]; input: DebtPayoffLoan; next: number }[] = [];
+    const excluded: PayoffPlanExcludedLoanModel[] = [];
+
+    inCurrency.forEach(loan => {
+      const installments = pending
+        .filter(i => i.loanId === loan.id && dateKey(i.dueDate))
+        .map(i => ({ dueDate: dateKey(i.dueDate)!, principal: Number(i.principalAmount), interest: Number(i.interestAmount), remainingBalance: Number(i.remainingBalance), total: Number(i.totalAmount) }))
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const overdue = installments.filter(i => i.dueDate < today);
+      if (overdue.length > 0) {
+        excluded.push(new PayoffPlanExcludedLoanModel(loan.id, loan.name, 'overdue', Number(loan.currentBalance), overdue.length, overdue.reduce((sum, i) => sum + i.total, 0)));
+      } else if (installments.length === 0) {
+        excluded.push(new PayoffPlanExcludedLoanModel(loan.id, loan.name, 'noSchedule', Number(loan.currentBalance), 0, 0));
+      } else {
+        included.push({
+          loan,
+          input: { loanId: loan.id, name: loan.name, annualRatePercentage: Number(loan.annualRatePercentage) || 0, installments },
+          next: installments[0].total,
+        });
+      }
+    });
+
+    const month = today.slice(0, 7);
+    const inputs = included.map(i => i.input);
+    const results = (['current', 'avalanche', 'snowball'] as DebtPayoffStrategy[])
+      .map(strategy => DebtPayoffHelper.simulate(inputs, extra, strategy, month));
+    const current = results[0];
+
+    return new PayoffPlanModel(
+      target,
+      currencyIds,
+      extra,
+      included.map(i => {
+        const first = i.input.installments[0];
+        return new PayoffPlanLoanModel(
+          i.loan.id, i.loan.name, Math.round(first.remainingBalance + first.principal), i.input.annualRatePercentage, i.next,
+          i.input.installments.at(-1)!.dueDate.slice(0, 7),
+        );
+      }).sort((a, b) => b.annualRatePercentage - a.annualRatePercentage || a.balance - b.balance),
+      excluded,
+      results.map(r => this.toPayoffStrategyModel(r, current)),
+    );
+  };
+
+  private toPayoffStrategyModel = (result: DebtPayoffResult, current: DebtPayoffResult): PayoffPlanStrategyModel =>
+    new PayoffPlanStrategyModel(
+      result.strategy,
+      result.debtFreeMonth,
+      result.months,
+      result.totalInterest,
+      result.totalPaid,
+      Math.max(0, current.totalInterest - result.totalInterest),
+      Math.max(0, current.months - result.months),
+      result.loans[0]?.payoffMonth ?? null,
+      result.loans.map(l => new PayoffPlanStrategyLoanModel(l.loanId, l.name, l.payoffMonth, l.interest)),
+      result.extraFromMonth,
+      result.schedule.map(m => new PayoffPlanMonthModel(m.month, m.total, m.payments.map(p => new PayoffPlanMonthPaymentModel(p.loanId, p.amount, p.paidOff)))),
+    );
 
   // ==================== INSTALLMENTS ====================
 

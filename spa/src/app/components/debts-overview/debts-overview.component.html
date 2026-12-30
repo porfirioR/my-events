@@ -64,7 +64,7 @@
 
       <!-- Totales por moneda -->
       <dl class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="rounded-xl border border-base-300/60 p-3 min-w-0">
+        <div class="rounded-xl border border-base-300/60 bg-base-100 p-3 min-w-0">
           <dt class="text-xs text-base-content/60">{{ 'debts.iOwe' | translate }}</dt>
           @for (total of totals(); track total.currencyId) {
             <dd class="font-bold tabular-nums mt-1" [ngClass]="total.borrowed > 0 ? 'text-error' : 'text-base-content'">
@@ -72,13 +72,13 @@
             </dd>
           }
         </div>
-        <div class="rounded-xl border border-base-300/60 p-3 min-w-0">
+        <div class="rounded-xl border border-base-300/60 bg-base-100 p-3 min-w-0">
           <dt class="text-xs text-base-content/60">{{ 'debts.theyOweMe' | translate }}</dt>
           @for (total of totals(); track total.currencyId) {
             <dd class="font-bold tabular-nums mt-1 text-base-content">{{ formatCurrency(total.lent, total.currencyId) }}</dd>
           }
         </div>
-        <div class="rounded-xl border border-base-300/60 p-3 min-w-0">
+        <div class="rounded-xl border border-base-300/60 bg-base-100 p-3 min-w-0">
           <dt class="text-xs text-base-content/60">{{ 'debts.monthlyCommitted' | translate }}</dt>
           @for (total of totals(); track total.currencyId) {
             <dd class="font-bold tabular-nums mt-1 text-base-content">{{ formatCurrency(total.monthlyCommitted, total.currencyId) }}</dd>
@@ -86,11 +86,12 @@
         </div>
       </dl>
 
-      <div class="grid grid-cols-1 gap-6" [ngClass]="isSummary() ? '' : 'lg:grid-cols-2'">
+      <!-- En la pantalla completa cada lista va en su tarjeta, como el plan para salir de deudas; a lo ancho si hay una sola -->
+      <div class="grid grid-cols-1 gap-6" [ngClass]="!isSummary() && borrowed().length > 0 && lent().length > 0 ? 'lg:grid-cols-2' : ''">
         <!-- Lo que debo -->
         @if (borrowed().length > 0) {
-          <section aria-labelledby="debts-borrowed-heading">
-            <h3 id="debts-borrowed-heading" class="text-sm font-semibold text-base-content mb-2 flex items-center gap-2">
+          <section aria-labelledby="debts-borrowed-heading" [ngClass]="isSummary() ? '' : 'bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5'">
+            <h3 id="debts-borrowed-heading" class="font-semibold text-base-content mb-2 flex items-center gap-2" [ngClass]="isSummary() ? 'text-sm' : 'text-base'">
               <i class="fas fa-arrow-down text-error" aria-hidden="true"></i>{{ 'debts.borrowedTitle' | translate }}
             </h3>
             <ul class="divide-y divide-base-300/60" role="list">
@@ -134,8 +135,8 @@
 
         <!-- Lo que me deben -->
         @if (lent().length > 0) {
-          <section aria-labelledby="debts-lent-heading">
-            <h3 id="debts-lent-heading" class="text-sm font-semibold text-base-content mb-2 flex items-center gap-2">
+          <section aria-labelledby="debts-lent-heading" [ngClass]="isSummary() ? '' : 'bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5'">
+            <h3 id="debts-lent-heading" class="font-semibold text-base-content mb-2 flex items-center gap-2" [ngClass]="isSummary() ? 'text-sm' : 'text-base'">
               <i class="fas fa-arrow-up text-success" aria-hidden="true"></i>{{ 'debts.lentTitle' | translate }}
             </h3>
             <ul class="divide-y divide-base-300/60" role="list">
@@ -174,6 +175,11 @@
           </section>
         }
       </div>
+
+      <!-- Plan para salir de deudas (#310): solo en la pantalla completa y si debo algo -->
+      @if (!isSummary() && (debts()?.borrowed?.length ?? 0) > 0) {
+        <app-debt-payoff-plan />
+      }
 
       @if (hiddenCount() > 0) {
         <a class="link link-hover text-sm text-primary" routerLink="/debts">

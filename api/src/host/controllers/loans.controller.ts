@@ -9,6 +9,7 @@ import {
   UseGuards,
   ParseIntPipe,
   Inject,
+  Query,
 } from '@nestjs/common';
 import { CurrentUserService } from '../services/current-user.service';
 import { PrivateEndpointGuard } from '../guards/private-endpoint.guard';
@@ -22,6 +23,7 @@ import {
   CreateLoanRequest,
   UpdateLoanRequest,
   PayLoanInstallmentRequest,
+  PayoffPlanModel,
 } from '../../manager/models/loans';
 import {
   CreateLoanApiRequest,
@@ -55,6 +57,18 @@ export class LoansController {
   async getAllLoans(): Promise<LoanModel[]> {
     const userId = await this.currentUserService.getCurrentUserId();
     return await this.loanManagerService.getAllLoans(userId);
+  }
+
+  // Plan para salir de deudas (#310): simulación, no guarda nada. today = fecha local del usuario
+  @Get('payoff-plan')
+  async getPayoffPlan(
+    @Query('extra') extra?: string,
+    @Query('currencyId') currencyId?: string,
+    @Query('today') today?: string,
+  ): Promise<PayoffPlanModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    const day = today && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : new Date().toISOString().slice(0, 10);
+    return await this.loanManagerService.getPayoffPlan(userId, day, extra ? Number(extra) : 0, currencyId ? Number(currencyId) : undefined);
   }
 
   @Get(':id')

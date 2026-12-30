@@ -12,3 +12,4 @@ export { AccountsController } from './accounts.controller';
 export { ImportsController } from './imports.controller';
 export { OAuthController } from './oauth.controller';
 export { AssetsController } from './assets.controller';
+export { BudgetsController } from './budgets.controller';

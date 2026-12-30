@@ -76,7 +76,29 @@ export interface CashflowMonthDetail {
   transfersOut: number;
 }
 
+// Lo que el helper necesita de las filas guardadas (movimientos, mapeos y patrones importados)
+export interface CashflowSource {
+  movements: CashflowMovement[];
+  mappings: { categoryExternalId: string; kind: number; isEssential: boolean; isExtraordinary: boolean; target: { savingsGoalId: number | null } }[];
+  rules: { pattern: string; target: { savingsGoalId: number | null } }[];
+}
+
 export class MyMoneyCashflowHelper {
+  // Movimientos, mapeos y patrones de MyMoney en el formato del helper (#234; también lo usa #309)
+  static inputs(source: CashflowSource): { movements: CashflowMovement[]; categories: CashflowCategory[]; rules: CashflowRule[] } {
+    return {
+      movements: source.movements.map(m => ({ date: m.date, movementType: m.movementType, amount: m.amount, categoryExternalId: m.categoryExternalId, note: m.note })),
+      categories: source.mappings.map(m => ({
+        categoryExternalId: m.categoryExternalId,
+        kind: m.kind,
+        isEssential: m.isEssential,
+        isExtraordinary: m.isExtraordinary,
+        savingsGoalId: m.target.savingsGoalId,
+      })),
+      rules: source.rules.map(r => ({ pattern: r.pattern, savingsGoalId: r.target.savingsGoalId })),
+    };
+  }
+
   // Los últimos `count` meses completos antes del mes de today ('YYYY-MM-DD'), del más viejo al más nuevo:
   // el mes en curso no entra porque todavía no terminó
   static lastCompleteMonths(today: string, count: number): string[] {

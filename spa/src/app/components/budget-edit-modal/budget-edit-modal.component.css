@@ -1,0 +1,23 @@
+/* Opción secundaria del modal: fila clickeable con título y explicación */
+.option-row {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.option-row:hover {
+  background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+  border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+}
+
+.option-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

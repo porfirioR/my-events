@@ -4,6 +4,8 @@ import { useCurrencyStore } from './currency.store';
 import { useFinancialInstitutionsStore } from './financial-institutions.store';
 import { useAccountsStore } from './accounts.store';
 import { useAssetsStore } from './assets.store';
+import { useBudgetsStore } from './budgets.store';
+import { useDebtPayoffStore } from './debt-payoff.store';
 import { useDashboardStore } from './dashboard.store';
 import { useCollaboratorStore, useSavingsStore, useTransactionStore, useTravelStore } from '.';
 
@@ -53,6 +55,8 @@ export const AuthStore = signalStore(
     financialInstitutionsStore = useFinancialInstitutionsStore(),
     accountsStore = useAccountsStore(),
     assetsStore = useAssetsStore(),
+    budgetsStore = useBudgetsStore(),
+    debtPayoffStore = useDebtPayoffStore(),
     dashboardStore = useDashboardStore(),
   ) => ({
     loginStart: () => patchState(store, { loginLoading: true, error: null }),
@@ -119,6 +123,8 @@ export const AuthStore = signalStore(
       financialInstitutionsStore.clearAll();
       accountsStore.clearAll();
       assetsStore.clearAll();
+      budgetsStore.clearAll();
+      debtPayoffStore.clearAll();
       dashboardStore.clearFinancialData();
     },
 

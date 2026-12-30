@@ -5,3 +5,4 @@ export { LoanEntityTermApiModel } from './loan-entity-term-api.model';
 export { CreateLoanApiRequest } from './create-loan-api-request';
 export { UpdateLoanApiRequest } from './update-loan-api-request';
 export { PayLoanInstallmentApiRequest } from './pay-loan-installment-api-request';
+export { DebtPayoffStrategy, PayoffPlanApiModel, PayoffPlanExcludedLoanApiModel, PayoffPlanLoanApiModel, PayoffPlanMonthApiModel, PayoffPlanStrategyApiModel } from './payoff-plan-api.model';

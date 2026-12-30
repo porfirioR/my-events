@@ -93,6 +93,33 @@ describe('MyMoneyExportHelper', () => {
       ]);
     });
 
+    it('lee el tope mensual opcional de las categorías de gasto (#309)', () => {
+      const raw: any = validExport();
+      raw.categories[0].budget = 100000; // ingreso: se ignora
+      raw.categories[1].budget = 800000;
+      raw.categories[2].budget = 0;      // 0 = sin tope
+      raw.categories.push({ id: 'cat-fuel', name: 'Combustible', type: 'expense', active: true, budget: null });
+      const result = MyMoneyExportHelper.parse(raw);
+      expect(result.valid).toBe(true);
+      expect(result.data!.categories.map(c => [c.id, c.budget])).toEqual([
+        ['cat-salary', undefined], ['cat-food', 800000], ['cat-old', null], ['cat-fuel', null],
+      ]);
+      // Un export sin el campo no lo trae: no se toca lo guardado
+      expect(MyMoneyExportHelper.parse(validExport()).data!.categories.every(c => !('budget' in c))).toBe(true);
+    });
+
+    it('rechaza un tope que no es un entero mayor o igual a cero', () => {
+      const raw: any = validExport();
+      raw.categories[1].budget = -5;
+      raw.categories[2].budget = '1000';
+      const result = MyMoneyExportHelper.parse(raw);
+      expect(result.valid).toBe(false);
+      expect((result.errors as { path: string }[]).filter(e => e.path.endsWith('.budget'))).toEqual([
+        { code: 'invalidAmount', path: 'categories[1].budget', params: { value: '-5' } },
+        { code: 'invalidAmount', path: 'categories[2].budget', params: { value: expect.any(String) } },
+      ]);
+    });
+
     it('valida dirección y monto de los ahorros (un rendimiento puede ser cero o negativo)', () => {
       const raw: any = v2Export();
       raw.relatedGroups = [];
