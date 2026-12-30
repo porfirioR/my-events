@@ -8,6 +8,7 @@ import { useCurrencyStore, useDashboardStore } from '../../store';
 import { FormatterHelperService } from '../../services';
 import { DebtsLoanApiModel } from '../../models/api/dashboard/debts-overview-api.model';
 import { LanguageLocales } from '../../constants';
+import { DebtPayoffPlanComponent } from '../debt-payoff-plan/debt-payoff-plan.component';
 
 // En el dashboard se muestran los primeros de cada lista
 const SUMMARY_ITEMS = 3;
@@ -16,7 +17,7 @@ const SUMMARY_ITEMS = 3;
   selector: 'app-debts-overview',
   templateUrl: './debts-overview.component.html',
   styleUrls: ['./debts-overview.component.css'],
-  imports: [CommonModule, RouterModule, TranslateModule],
+  imports: [CommonModule, RouterModule, TranslateModule, DebtPayoffPlanComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
 })

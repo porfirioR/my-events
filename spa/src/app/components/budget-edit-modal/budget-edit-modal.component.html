@@ -1,0 +1,89 @@
+@if (visible() && data(); as d) {
+<dialog class="modal modal-open" aria-labelledby="budget-edit-title">
+  <div class="modal-box">
+    <h3 id="budget-edit-title" class="font-bold text-lg mb-2 flex items-center gap-2">
+      <i class="fas fa-chart-pie text-violet-500" aria-hidden="true"></i>
+      {{ 'budgets.modalTitle' | translate: { name: d.category.name } }}
+    </h3>
+    <p class="text-sm text-base-content/70 mb-4">{{ 'budgets.fromMonthHint' | translate: { month: d.fromMonthLabel } }}</p>
+
+    <form [formGroup]="form" (submit)="submit($event)" class="space-y-4">
+      <div>
+        <app-text
+          formControlName="amount"
+          type="number"
+          [label]="'budgets.amount' | translate"
+          id="budgetAmount"
+          name="budgetAmount"
+          [allowDecimals]="false"
+        />
+
+        <!-- Referencias para elegir el monto -->
+        @if (d.category.suggestion || d.category.myMoneyAmount !== null) {
+          <ul class="mt-2 space-y-1.5 text-sm text-base-content/70" role="list">
+            @if (d.category.suggestion; as suggestion) {
+              <!-- El botón siempre ocupa su lugar (invisible cuando ya se usa el sugerido) para que el modal no salte -->
+              <li class="flex items-baseline gap-2">
+                <i class="fas fa-lightbulb text-amber-500 w-4 text-center shrink-0" aria-hidden="true"></i>
+                <span class="flex-1">{{ 'budgets.suggestion' | translate: { amount: d.formatCurrency(suggestion) } }}</span>
+                <button type="button" class="link link-primary link-hover text-sm font-medium shrink-0 whitespace-nowrap"
+                  [class.invisible]="form.controls.amount.value === suggestion"
+                  [attr.aria-hidden]="form.controls.amount.value === suggestion"
+                  [tabindex]="form.controls.amount.value === suggestion ? -1 : 0"
+                  (click)="useSuggestion()">
+                  {{ 'budgets.useSuggestion' | translate }}
+                </button>
+              </li>
+            }
+            @if (d.category.myMoneyAmount !== null) {
+              <li class="flex items-center gap-2">
+                <i class="fas fa-file-import text-base-content/50 w-4 text-center" aria-hidden="true"></i>
+                <span>{{ 'budgets.myMoneyInfo' | translate: { amount: d.formatCurrency(d.category.myMoneyAmount) } }}</span>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <!-- Otras opciones: sacar el tope o volver al de MyMoney -->
+      @if (d.category.amount !== null || d.category.origin === 'myEvents') {
+        <fieldset class="border-t border-base-300 pt-4">
+          <legend class="text-xs font-semibold uppercase tracking-wide text-base-content/50 pr-2">{{ 'budgets.otherOptions' | translate }}</legend>
+          <div class="space-y-2">
+            @if (d.category.origin === 'myEvents') {
+              <button type="button" class="option-row" (click)="useMyMoney()">
+                <i class="fas fa-rotate-left text-base-content/60 mt-0.5 w-4 text-center" aria-hidden="true"></i>
+                <span class="flex-1 text-left">
+                  <span class="block font-medium text-base-content">{{ 'budgets.useMyMoneyTitle' | translate }}</span>
+                  <span class="block text-xs text-base-content/60">
+                    {{ (d.category.myMoneyAmount !== null ? 'budgets.useMyMoneyHint' : 'budgets.useMyMoneyHintNone') | translate: { amount: d.category.myMoneyAmount !== null ? d.formatCurrency(d.category.myMoneyAmount) : '' } }}
+                  </span>
+                </span>
+              </button>
+            }
+            @if (d.category.amount !== null) {
+              <button type="button" class="option-row" (click)="removeLimit()">
+                <i class="fas fa-ban text-base-content/60 mt-0.5 w-4 text-center" aria-hidden="true"></i>
+                <span class="flex-1 text-left">
+                  <span class="block font-medium text-base-content">{{ 'budgets.noLimitTitle' | translate }}</span>
+                  <span class="block text-xs text-base-content/60">{{ 'budgets.noLimitHint' | translate: { month: d.fromMonthLabel } }}</span>
+                </span>
+              </button>
+            }
+          </div>
+        </fieldset>
+      }
+
+      <div class="modal-action">
+        <button type="button" class="btn btn-outline btn-primary" (click)="close()">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="form.invalid">
+          <i class="fas fa-check mr-1" aria-hidden="true"></i>{{ 'common.save' | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+  <div class="modal-backdrop" (click)="close()" aria-hidden="true"></div>
+</dialog>
+}

@@ -1,0 +1,256 @@
+<section aria-labelledby="debt-payoff-heading" class="bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5">
+  <header>
+    <h3 id="debt-payoff-heading" class="text-base font-semibold text-base-content flex items-center gap-2">
+      <i class="fas fa-route text-emerald-500" aria-hidden="true"></i>
+      {{ 'debtPayoff.title' | translate }}
+      <app-help-tip text="debtPayoff.titleHelp" position="bottom" />
+    </h3>
+    <p class="text-xs text-base-content/60 mt-1 flex items-start gap-1.5">
+      <i class="fas fa-flask mt-0.5" aria-hidden="true"></i>{{ 'debtPayoff.disclaimer' | translate }}
+    </p>
+  </header>
+
+  <!-- Monto extra y moneda -->
+  <form [formGroup]="form" class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 mt-4" (submit)="$event.preventDefault()">
+    <app-text
+      formControlName="extra"
+      type="number"
+      [label]="'debtPayoff.extra' | translate"
+      [description]="'debtPayoff.extraHint' | translate"
+      id="payoffExtra"
+      name="payoffExtra"
+      [allowDecimals]="false"
+    />
+    @if ((plan()?.currencyIds?.length ?? 0) > 1) {
+      <app-select-input
+        formControlName="currencyId"
+        id="payoffCurrency"
+        name="payoffCurrency"
+        [label]="'debtPayoff.currency' | translate"
+        [list]="currencyList()"
+      />
+    }
+  </form>
+
+  @if (isLoading()) {
+    <div class="skeleton h-40 w-full rounded-xl mt-4"></div>
+  } @else if (hasError()) {
+    <div class="flex flex-wrap items-center gap-3 text-sm text-error mt-4">
+      <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{ 'debtPayoff.loadError' | translate }}</span>
+      <button type="button" class="btn btn-sm btn-ghost" (click)="reloadPlan()">
+        <i class="fas fa-rotate-right mr-1" aria-hidden="true"></i>{{ 'netWorth.retry' | translate }}
+      </button>
+    </div>
+  } @else if (plan(); as p) {
+    <div class="mt-4 space-y-5 transition-opacity" [class.opacity-60]="isRefreshing()">
+
+      <!-- Préstamos que no se simulan -->
+      @if (p.excluded.length > 0) {
+        <div role="note" class="alert alert-warning alert-soft text-sm py-2 items-start">
+          <i class="fas fa-circle-exclamation mt-0.5" aria-hidden="true"></i>
+          <div>
+            <p class="font-medium">{{ 'debtPayoff.excludedTitle' | translate }}</p>
+            <ul class="mt-1 space-y-0.5" role="list">
+              @for (e of p.excluded; track e.loanId) {
+                <li>
+                  <a class="link link-hover font-medium" [routerLink]="['/loans', e.loanId]">{{ e.name }}</a>:
+                  @if (e.reason === 'overdue') {
+                    {{ 'debtPayoff.excludedOverdue' | translate: { count: e.overdueCount, amount: formatCurrency(e.overdueAmount) } }}
+                  } @else {
+                    {{ 'debtPayoff.excludedNoSchedule' | translate }}
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      }
+
+      @if (p.loans.length === 0) {
+        <p class="text-sm text-base-content/70">{{ 'debtPayoff.noLoans' | translate }}</p>
+      } @else {
+        <!-- Lectura rápida -->
+        @if (headline(); as h) {
+          <p class="flex items-start gap-2 text-sm font-medium" role="status">
+            <i class="fas mt-0.5" [ngClass]="hasExtra() ? 'fa-circle-check text-success' : 'fa-circle-info text-base-content/60'" aria-hidden="true"></i>
+            <span class="text-base-content">{{ h }}</span>
+          </p>
+        }
+
+        @if (!hasExtra()) {
+          <!-- Sin extra las estrategias dan lo mismo: se invita a probar montos -->
+          @if (extraSuggestions().length > 0) {
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm text-base-content/70">{{ 'debtPayoff.tryWith' | translate }}</span>
+              @for (amount of extraSuggestions(); track amount) {
+                <button type="button" class="btn btn-sm btn-outline btn-primary" (click)="setExtra(amount)">+ {{ formatCurrency(amount) }}</button>
+              }
+            </div>
+          }
+        } @else {
+        <!-- Formas de pagar para comparar -->
+        <div class="grid grid-cols-1 gap-3" [ngClass]="cards().length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'"
+          role="radiogroup" [attr.aria-label]="'debtPayoff.strategies' | translate">
+          @for (s of cards(); track s.strategy) {
+            <div role="radio" tabindex="0" [attr.aria-checked]="shownStrategy() === s.strategy"
+              class="rounded-xl border p-4 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+              [ngClass]="shownStrategy() === s.strategy ? 'border-primary bg-primary/5' : 'border-base-300/60 hover:border-base-content/30'"
+              (click)="selectStrategy(s.strategy)" (keydown.enter)="selectStrategy(s.strategy)" (keydown.space)="$event.preventDefault(); selectStrategy(s.strategy)">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-semibold text-sm text-base-content flex items-center gap-2">
+                    <i class="fas {{ s.view.icon }} text-base-content/60" aria-hidden="true"></i>
+                    {{ s.titleKey | translate: s.titleParams }}
+                    <app-help-tip [text]="s.helpKey" position="bottom" />
+                  </span>
+                  @if (s.nameKey) {
+                    <span class="block text-xs text-base-content/50 mt-0.5 ml-6">{{ s.nameKey | translate }}</span>
+                  }
+                </div>
+                @if (badgeFor(s); as badge) {
+                  <span class="badge badge-sm badge-success badge-soft whitespace-nowrap">{{ badge | translate }}</span>
+                }
+              </div>
+
+              <dl class="mt-3 space-y-2 text-sm">
+                <div>
+                  <dt class="text-xs text-base-content/60">{{ 'debtPayoff.debtFree' | translate }}</dt>
+                  <dd class="font-semibold text-base-content">
+                    {{ formatMonth(s.debtFreeMonth) }}
+                    <span class="font-normal text-xs text-base-content/60">· {{ 'debtPayoff.inMonths' | translate: { count: s.months } }}</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-base-content/60">{{ 'debtPayoff.totalInterest' | translate }}</dt>
+                  <dd class="font-semibold tabular-nums text-base-content">{{ formatCurrency(s.totalInterest) }}</dd>
+                </div>
+                @if (s.strategy !== 'current') {
+                  <div>
+                    <dt class="text-xs text-base-content/60">{{ 'debtPayoff.versusCurrent' | translate }}</dt>
+                    <dd class="text-xs" [ngClass]="s.interestSaved > 0 || s.monthsSaved > 0 ? 'text-success font-medium' : 'text-base-content/60'">
+                      @if (s.interestSaved > 0 || s.monthsSaved > 0) {
+                        {{ 'debtPayoff.saved' | translate: { amount: formatCurrency(s.interestSaved), count: s.monthsSaved } }}
+                      } @else {
+                        {{ 'debtPayoff.noSavings' | translate }}
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          }
+        </div>
+
+        @if (sameResult()) {
+          <p class="text-xs text-base-content/70 flex items-start gap-1.5" role="note">
+            <i class="fas fa-circle-info mt-0.5" aria-hidden="true"></i>{{ (sameRate() ? 'debtPayoff.sameResult' : 'debtPayoff.sameResultOther') | translate }}
+          </p>
+        }
+        }
+
+        <!-- En qué mes se termina cada deuda con la forma de pagar elegida -->
+        <div>
+          <h4 class="text-sm font-semibold text-base-content">{{ 'debtPayoff.timelineTitle' | translate }}</h4>
+          <ol class="mt-3 relative border-l-2 border-base-300 ml-3 space-y-4" role="list">
+            @for (item of timeline(); track item.loanId) {
+              <li class="pl-5 relative">
+                <span class="absolute -left-[13px] top-0 w-6 h-6 rounded-full bg-base-100 border-2 border-primary text-xs font-semibold grid place-items-center text-primary" aria-hidden="true">
+                  {{ item.step }}
+                </span>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <a class="font-medium text-base-content link link-hover" [routerLink]="['/loans', item.loanId]">{{ item.name }}</a>
+                  <span class="text-sm font-semibold text-base-content">{{ formatMonth(item.payoffMonth) }}</span>
+                </div>
+                <p class="text-xs text-base-content/60 mt-0.5">
+                  {{ 'debtPayoff.interestPaid' | translate: { amount: formatCurrency(item.interest) } }}
+                  @if (item.sooner && item.before) {
+                    · <span class="text-success">{{ 'debtPayoff.soonerThan' | translate: { month: formatMonth(item.before) } }}</span>
+                  }
+                </p>
+              </li>
+            }
+          </ol>
+        </div>
+
+        <!-- Mes a mes: cuánto pagar a cada deuda (solo con extra) -->
+        @if (hasExtra() && monthly().length > 0) {
+          <div>
+            <h4 class="text-sm font-semibold text-base-content flex items-center gap-2">
+              {{ 'debtPayoff.monthlyTitle' | translate }}
+              <app-help-tip text="debtPayoff.monthlyHelp" position="bottom" />
+            </h4>
+            <ul class="mt-3 divide-y divide-base-300/60 rounded-xl border border-base-300/60" role="list">
+              @for (m of visibleMonths(); track m.month) {
+                <li class="px-3 py-2.5">
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span class="font-medium text-sm text-base-content">{{ formatMonth(m.month) }}</span>
+                    <span class="inline-flex items-baseline gap-1.5 text-sm tabular-nums whitespace-nowrap">
+                      <span class="text-xs text-base-content/60">{{ 'debtPayoff.monthlyTotal' | translate }}:</span>
+                      <span class="font-semibold text-base-content">{{ formatCurrency(m.total) }}</span>
+                    </span>
+                  </div>
+                  @if (m.beforeExtra && extraFromMonth(); as from) {
+                    <p class="text-xs text-base-content/60 mt-0.5">{{ 'debtPayoff.extraStartsNote' | translate: { month: formatMonth(from).toLowerCase() } }}</p>
+                  }
+                  <ul class="mt-1.5 space-y-1" role="list">
+                    @for (p of m.payments; track p.loanId) {
+                      <li class="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                        <span class="flex items-center gap-2 text-base-content/80">
+                          <i class="fas fa-arrow-right text-xs text-base-content/40" aria-hidden="true"></i>{{ p.name }}
+                          @if (p.paidOff) {
+                            <span class="badge badge-sm badge-success badge-soft whitespace-nowrap">
+                              <i class="fas fa-flag-checkered mr-1" aria-hidden="true"></i>{{ 'debtPayoff.paidOffBadge' | translate }}
+                            </span>
+                          }
+                        </span>
+                        <span class="tabular-nums whitespace-nowrap text-base-content">{{ formatCurrency(p.amount) }}</span>
+                      </li>
+                    }
+                  </ul>
+                </li>
+              }
+            </ul>
+            @if (hiddenMonths() > 0) {
+              <button type="button" class="btn btn-sm btn-ghost mt-2" (click)="toggleMonths()">
+                <i class="fas mr-1" [ngClass]="showAllMonths() ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
+                @if (showAllMonths()) {
+                  {{ 'debtPayoff.showLessMonths' | translate }}
+                } @else {
+                  {{ 'debtPayoff.showAllMonths' | translate: { count: monthly().length } }}
+                }
+              </button>
+            }
+          </div>
+        }
+
+        <!-- Lo que entra en la simulación -->
+        <div class="overflow-x-auto rounded-xl border border-base-300/60">
+          <table class="table table-sm w-full">
+            <caption class="text-left text-xs text-base-content/60 px-3 pt-2">{{ 'debtPayoff.loansCaption' | translate }}</caption>
+            <thead>
+              <tr>
+                <th>{{ 'debtPayoff.columnLoan' | translate }}</th>
+                <th class="text-right">{{ 'debtPayoff.columnRate' | translate }}</th>
+                <th class="text-right">{{ 'debtPayoff.columnBalance' | translate }}</th>
+                <th class="text-right hidden sm:table-cell">{{ 'debtPayoff.columnPayment' | translate }}</th>
+                <th class="text-right hidden sm:table-cell">{{ 'debtPayoff.columnLastDue' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of p.loans; track l.loanId) {
+                <tr>
+                  <td class="text-base-content">{{ l.name }}</td>
+                  <td class="text-right tabular-nums">{{ formatRate(l.annualRatePercentage) }} %</td>
+                  <td class="text-right tabular-nums whitespace-nowrap">{{ formatCurrency(l.balance) }}</td>
+                  <td class="text-right tabular-nums whitespace-nowrap hidden sm:table-cell">{{ formatCurrency(l.monthlyPayment) }}</td>
+                  <td class="text-right whitespace-nowrap hidden sm:table-cell">{{ formatMonth(l.lastDueMonth) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+</section>

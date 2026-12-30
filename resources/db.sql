@@ -1714,3 +1714,32 @@ ALTER TABLE assets DISABLE ROW LEVEL SECURITY;
 -- (NULL = no retenida); los meses anteriores de la evolución la siguen sumando.
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS frozensince DATE NULL;
 ALTER TABLE savingsgoals ADD COLUMN IF NOT EXISTS frozensince DATE NULL;
+
+-- =====================================================
+-- PARTE 40: PRESUPUESTO MENSUAL POR CATEGORÍA DE MYMONEY (#309)
+-- =====================================================
+-- Tope mensual de una categoría de consumo de MyMoney (categoryexternalid = id de Firestore, como en el mapeo).
+-- Cada cambio guarda una fila desde un mes (validfrom = día 1): el tope de un mes sale de la última fila
+-- con validfrom <= ese mes, así cambiar el tope no altera los meses anteriores.
+--   source 1 = cargado en my-events: gana sobre MyMoney. amount NULL = volver a usar el de MyMoney; 0 = sin tope.
+--   source 2 = traído del export de MyMoney: se guarda una fila solo cuando el tope cambió. 0 = sin tope.
+CREATE TABLE IF NOT EXISTS categorybudgets (
+    id SERIAL PRIMARY KEY,
+    userid INT NOT NULL,
+    categoryexternalid VARCHAR(64) NOT NULL,
+    source SMALLINT NOT NULL CHECK (source IN (1, 2)),
+    currencyid INT NOT NULL DEFAULT 4,
+    amount NUMERIC(15, 2) NULL CHECK (amount >= 0),
+    validfrom DATE NOT NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dateupdated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (userid) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (currencyid) REFERENCES currencies(id),
+    CONSTRAINT ux_categorybudgets_user_category_source_month UNIQUE (userid, categoryexternalid, source, validfrom),
+    CONSTRAINT check_categorybudgets_month_start CHECK (validfrom = date_trunc('month', validfrom)::date),
+    CONSTRAINT check_categorybudgets_mymoney_amount CHECK (source = 1 OR amount IS NOT NULL)
+);
+
+ALTER TABLE categorybudgets DISABLE ROW LEVEL SECURITY;

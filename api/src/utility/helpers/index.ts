@@ -15,3 +15,5 @@ export { MonthlySummaryHelper } from './monthly-summary.helper';
 export { AssetValueHelper } from './asset-value.helper';
 export { CashFlowForecastHelper } from './cash-flow-forecast.helper';
 export { FrozenFundsHelper } from './frozen-funds.helper';
+export { BudgetHelper } from './budget.helper';
+export { DebtPayoffHelper } from './debt-payoff.helper';

@@ -780,17 +780,8 @@ export class DashboardManagerService {
     movements: ImportedMovementAccessModel[],
     mappings: MyMoneyCategoryMappingAccessModel[],
     rules: MyMoneyDescriptionRuleAccessModel[],
-  ): { movements: CashflowMovement[]; categories: CashflowCategory[]; rules: CashflowRule[] } => ({
-    movements: movements.map(m => ({ date: m.date, movementType: m.movementType, amount: m.amount, categoryExternalId: m.categoryExternalId, note: m.note })),
-    categories: mappings.map(m => ({
-      categoryExternalId: m.categoryExternalId,
-      kind: m.kind,
-      isEssential: m.isEssential,
-      isExtraordinary: m.isExtraordinary,
-      savingsGoalId: m.target.savingsGoalId,
-    })),
-    rules: rules.map(r => ({ pattern: r.pattern, savingsGoalId: r.target.savingsGoalId })),
-  });
+  ): { movements: CashflowMovement[]; categories: CashflowCategory[]; rules: CashflowRule[] } =>
+    MyMoneyCashflowHelper.inputs({ movements, mappings, rules });
 
   private toCashflowTotals = (month: CashflowMonth): MonthlyCashflowTotalsModel =>
     new MonthlyCashflowTotalsModel(

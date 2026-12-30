@@ -134,6 +134,13 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () => import('./components/glossary/glossary.component').then((x) => x.GlossaryComponent),
       },
+      // Presupuesto mensual por categoría de MyMoney (#309)
+      {
+        path: 'budgets',
+        title: 'Budgets',
+        canActivate: [authGuard],
+        loadComponent: () => import('./components/budgets/budgets.component').then((x) => x.BudgetsComponent),
+      },
       // Proyección de lo disponible (#307)
       {
         path: 'cash-flow-forecast',

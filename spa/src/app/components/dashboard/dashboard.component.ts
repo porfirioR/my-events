@@ -5,6 +5,7 @@ import { useDashboardStore } from '../../store';
 import { NetWorthSectionComponent } from '../net-worth-section/net-worth-section.component';
 import { NetWorthHistoryChartComponent } from '../net-worth-history-chart/net-worth-history-chart.component';
 import { CashFlowForecastComponent } from '../cash-flow-forecast/cash-flow-forecast.component';
+import { BudgetsComponent } from '../budgets/budgets.component';
 import { FinancialHealthComponent } from '../financial-health/financial-health.component';
 import { MaturitiesCalendarComponent } from '../maturities-calendar/maturities-calendar.component';
 import { DebtsOverviewComponent } from '../debts-overview/debts-overview.component';
@@ -44,6 +45,7 @@ interface DashboardQuickAction {
     NetWorthSectionComponent,
     NetWorthHistoryChartComponent,
     CashFlowForecastComponent,
+    BudgetsComponent,
     FinancialHealthComponent,
     MaturitiesCalendarComponent,
     DebtsOverviewComponent,

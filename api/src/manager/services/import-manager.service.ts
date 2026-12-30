@@ -2,7 +2,8 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { MyMoneyExport, MyMoneyExportHelper } from '../../utility/helpers/mymoney-export.helper';
 import { MyMoneyCategoryMappingHelper, MyMoneySyncPlan } from '../../utility/helpers/mymoney-category-mapping.helper';
 import { MyMoneyImportHelper, MyMoneyImportPlan } from '../../utility/helpers/mymoney-import.helper';
-import { ACCOUNT_TOKENS, IMPORT_TOKENS, LOAN_TOKENS, SAVINGS_TOKENS } from '../../utility/constants/injection-tokens.const';
+import { BudgetHelper, BudgetSource } from '../../utility/helpers/budget.helper';
+import { ACCOUNT_TOKENS, BUDGET_TOKENS, IMPORT_TOKENS, LOAN_TOKENS, SAVINGS_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { MyMoneyCategoryKind, MyMoneyMovementTypeEnum } from '../../utility/enums';
 import {
   CreateMyMoneyCategoryMappingAccessRequest,
@@ -21,6 +22,7 @@ import {
 import { IAccountAccessService } from '../../access/contract/accounts';
 import { ISavingsGoalAccessService } from '../../access/contract/savings';
 import { ILoanAccessService } from '../../access/contract/loans';
+import { ICategoryBudgetAccessService } from '../../access/contract/budgets';
 import {
   MyMoneyCategoryMappingModel,
   MyMoneyCategorySyncModel,
@@ -59,6 +61,8 @@ export class ImportManagerService {
     private readonly savingsGoalAccessService: ISavingsGoalAccessService,
     @Inject(LOAN_TOKENS.LOAN_ACCESS_SERVICE)
     private readonly loanAccessService: ILoanAccessService,
+    @Inject(BUDGET_TOKENS.ACCESS_SERVICE)
+    private readonly budgetAccessService: ICategoryBudgetAccessService,
   ) {}
 
   // Resumen del archivo y lo que haría importarlo (crear, actualizar, borrar, categorías nuevas y
@@ -99,6 +103,7 @@ export class ImportManagerService {
 
     const { categoryPlan } = await this.analyze(userId, result.data);
     await this.applyCategoryPlan(userId, categoryPlan);
+    await this.syncMyMoneyBudgets(userId, result.data);
 
     return new MyMoneyCategorySyncModel(
       fileName,
@@ -126,6 +131,7 @@ export class ImportManagerService {
     const data = result.data;
     const { categoryPlan, plan, model } = await this.analyze(userId, data);
     await this.applyCategoryPlan(userId, categoryPlan);
+    await this.syncMyMoneyBudgets(userId, data);
 
     // Primero los recreados: su id nuevo pasa a la fila existente antes del upsert por externalid
     for (const rematch of plan.toRematch) {
@@ -242,6 +248,32 @@ export class ImportManagerService {
       )));
     await Promise.all(plan.toRename.map(rename =>
       this.categoryMappingAccessService.rename(rename.id, userId, rename.categoryName)));
+  };
+
+  // Topes mensuales de MyMoney (#309): se guarda una fila desde el mes del export solo cuando el tope
+  // cambió. Un export sin el campo no toca nada; el tope cargado en my-events sigue ganando.
+  private syncMyMoneyBudgets = async (userId: number, data: MyMoneyExport): Promise<void> => {
+    const incoming = data.categories
+      .filter(category => category.type === 'expense')
+      .map(category => ({ categoryExternalId: category.id, budget: category.budget }));
+    if (!incoming.some(item => item.budget !== undefined)) return;
+
+    const rows = (await this.budgetAccessService.getAll(userId))
+      .map(row => ({ categoryExternalId: row.categoryExternalId, source: row.source, validFrom: row.validFrom, amount: row.amount }));
+    const month = this.exportMonth(data.exportedAt, data.timezone);
+    const changes = BudgetHelper.planMyMoneySync(rows, incoming, month);
+    await this.budgetAccessService.upsert(userId, changes.map(change => ({ ...change, source: BudgetSource.MyMoney })));
+  };
+
+  // Mes 'YYYY-MM' en que se generó el export, en la zona horaria del archivo
+  private exportMonth = (exportedAt: string, timezone: string): string => {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit' })
+        .format(new Date(exportedAt))
+        .slice(0, 7);
+    } catch {
+      return exportedAt.slice(0, 7);
+    }
   };
 
   // Guardar la clasificación la saca de "a revisar". El destino (cuenta, ahorro o préstamo) solo se
