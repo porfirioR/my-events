@@ -13,6 +13,7 @@ import {
   ReconciliationMovement,
   ReconciliationReport,
   ReconciliationRow,
+  ReconciliationStatus,
   ReconciliationTarget,
 } from '../../utility/helpers/mymoney-reconciliation.helper';
 import {
@@ -43,6 +44,8 @@ import { LoanManagerService } from './loan-manager.service';
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const PENDING = 1;
 const NEIGHBOR_DAYS = 31;
+// Filas que se pueden marcar como "No corresponde": las que todavía esperan una decisión
+const IGNORABLE_STATUSES: ReconciliationStatus[] = ['matched', 'paidOnlyInMyMoney', 'unmatched'];
 
 interface LoadedReconciliation {
   report: ReconciliationReport;
@@ -155,8 +158,21 @@ export class MyMoneyReconciliationManagerService {
     return { registered: item.registerPayout, reconciliation: await this.getReconciliation(userId, month) };
   };
 
-  // Deshace solo el vínculo: si las cuotas se pagaron al conciliar, el pago queda (se borra desde el
-  // ahorro o el préstamo, como cualquier otro)
+  // "No corresponde": la transferencia no paga ninguna cuota. Deja de proponerse y de contar como
+  // pendiente; no toca pagos. Solo para filas sin conciliar del mes (las que muestra la pantalla).
+  public ignore = async (userId: number, month: string, importedMovementId: number): Promise<MyMoneyReconciliationModel> => {
+    const loaded = await this.load(userId, month);
+    const row = loaded.report.rows.find(r => r.movement.id === importedMovementId);
+    if (!row || !IGNORABLE_STATUSES.includes(row.status)) throw new BadRequestException('notIgnorable');
+
+    await this.linkAccessService.replaceForMovement(userId, importedMovementId, [
+      { savingsInstallmentId: null, loanInstallmentId: null, savingsGoalId: null, ignored: true },
+    ]);
+    return this.getReconciliation(userId, month);
+  };
+
+  // Deshace solo el vínculo (o el "No corresponde"): si las cuotas se pagaron al conciliar, el pago queda
+  // (se borra desde el ahorro o el préstamo, como cualquier otro)
   public unreconcile = async (userId: number, importedMovementId: number): Promise<void> => {
     await this.linkAccessService.replaceForMovement(userId, importedMovementId, []);
   };
@@ -255,7 +271,12 @@ export class MyMoneyReconciliationManagerService {
     const linksByMovement = new Map<number, InstallmentRef[]>();
     const linkedInstallmentKeys = new Set<string>();
     const linkedGoalByMovement = new Map<number, number>();
+    const ignoredMovementIds = new Set<number>();
     links.forEach(link => {
+      if (link.ignored) {
+        ignoredMovementIds.add(link.importedMovementId);
+        return;
+      }
       if (link.savingsGoalId !== null) {
         linkedGoalByMovement.set(link.importedMovementId, link.savingsGoalId);
         return;
@@ -278,6 +299,7 @@ export class MyMoneyReconciliationManagerService {
         // Un patrón que apunta a una cuenta deja el movimiento sin ahorro ni préstamo
         target: rule ? rule.target : mappingTargets.get(movement.categoryExternalId) ?? null,
         linkedInstallments: linksByMovement.get(movement.id) ?? [],
+        ignored: ignoredMovementIds.has(movement.id),
       };
     });
 

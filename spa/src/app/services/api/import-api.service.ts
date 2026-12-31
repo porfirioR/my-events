@@ -44,6 +44,10 @@ export class ImportApiService {
   applyPayout = (request: ApplyMyMoneyPayoutApiRequest): Observable<MyMoneyPayoutApplyResultApiModel> =>
     this.httpClient.post<MyMoneyPayoutApplyResultApiModel>(`${this.section}/mymoney/reconciliation/payout`, request);
 
+  // "No corresponde": la transferencia no paga ninguna cuota; devuelve la conciliación del mes actualizada
+  ignoreReconciliation = (month: string, importedMovementId: number): Observable<MyMoneyReconciliationApiModel> =>
+    this.httpClient.post<MyMoneyReconciliationApiModel>(`${this.section}/mymoney/reconciliation/${importedMovementId}/ignore`, { month });
+
   unreconcile = (importedMovementId: number): Observable<unknown> =>
     this.httpClient.delete(`${this.section}/mymoney/reconciliation/${importedMovementId}`);
 

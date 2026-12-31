@@ -21,6 +21,10 @@ import {
 // El export de MyMoney es siempre en guaraníes
 const GUARANI_CURRENCY_ID = 4;
 const RECONCILABLE: MyMoneyReconciliationStatus[] = ['matched', 'paidOnlyInMyMoney'];
+// Se pueden marcar como "No corresponde": las que todavía esperan una decisión
+const IGNORABLE: MyMoneyReconciliationStatus[] = ['matched', 'paidOnlyInMyMoney', 'unmatched'];
+// Las que se deshacen con "Deshacer"
+const UNDOABLE: MyMoneyReconciliationStatus[] = ['reconciled', 'ignored'];
 
 const STATUS_BADGES: Record<MyMoneyReconciliationStatus, string> = {
   reconciled: 'badge-success',
@@ -28,6 +32,7 @@ const STATUS_BADGES: Record<MyMoneyReconciliationStatus, string> = {
   paidOnlyInMyMoney: 'badge-warning',
   unmatched: 'badge-error',
   noInstallments: 'badge-ghost',
+  ignored: 'badge-ghost',
 };
 
 const PAYOUT_BADGES: Record<MyMoneyPayoutStatus, string> = {
@@ -84,7 +89,7 @@ export class MyMoneyReconciliationComponent {
   protected rows = computed(() => this.reconciliation()?.rows ?? []);
   protected reconcilableRows = computed(() => this.rows().filter(row => RECONCILABLE.includes(row.status)));
   protected counts = computed(() => {
-    const counts: Record<MyMoneyReconciliationStatus, number> = { reconciled: 0, matched: 0, paidOnlyInMyMoney: 0, unmatched: 0, noInstallments: 0 };
+    const counts: Record<MyMoneyReconciliationStatus, number> = { reconciled: 0, matched: 0, paidOnlyInMyMoney: 0, unmatched: 0, noInstallments: 0, ignored: 0 };
     this.rows().forEach(row => counts[row.status]++);
     return counts;
   });
@@ -94,6 +99,8 @@ export class MyMoneyReconciliationComponent {
     { status: 'paidOnlyInMyMoney' as const, count: this.counts().paidOnlyInMyMoney },
     { status: 'unmatched' as const, count: this.counts().unmatched },
     { status: 'noInstallments' as const, count: this.counts().noInstallments },
+    // Solo si hay alguna: es una decisión del usuario, no algo a revisar
+    ...(this.counts().ignored ? [{ status: 'ignored' as const, count: this.counts().ignored }] : []),
   ]);
   protected paidOnlyInMyEvents = computed(() => this.reconciliation()?.paidOnlyInMyEvents ?? []);
   protected pendingInBoth = computed(() => this.reconciliation()?.pendingInBoth ?? []);
@@ -115,6 +122,12 @@ export class MyMoneyReconciliationComponent {
   protected reconcileAll = (): void => this.reconcile(this.reconcilableRows());
 
   protected reconcileRow = (row: MyMoneyReconciliationRowApiModel): void => this.reconcile([row]);
+
+  // "No corresponde": no paga ninguna cuota. No borra ni paga nada y se deshace con "Deshacer"
+  protected ignore = (row: MyMoneyReconciliationRowApiModel): void => {
+    if (this.isApplying()) return;
+    this.importsStore.ignoreReconciliation({ month: this.month(), importedMovementId: row.importedMovementId });
+  };
 
   protected unreconcile = (row: MyMoneyReconciliationRowApiModel): void => {
     if (this.isApplying()) return;
@@ -159,12 +172,19 @@ export class MyMoneyReconciliationComponent {
 
   protected isReconcilable = (row: MyMoneyReconciliationRowApiModel): boolean => RECONCILABLE.includes(row.status);
 
-  // "Cuota 4" o "Cuotas 8–11"
+  protected isIgnorable = (row: MyMoneyReconciliationRowApiModel): boolean => IGNORABLE.includes(row.status);
+
+  protected isUndoable = (row: MyMoneyReconciliationRowApiModel): boolean => UNDOABLE.includes(row.status);
+
+  // "Cuota 4" o "3 cuotas: 17, 25 y 39": todas las cuotas, porque un aporte puede saltear números
   protected installmentsLabel = (installments: MyMoneyReconciliationInstallmentApiModel[]): string => {
     if (!installments.length) return '';
     if (installments.length === 1) return this.translate.instant('myMoneyReconciliation.installment', { number: installments[0].number });
-    const numbers = installments.map(i => i.number);
-    return this.translate.instant('myMoneyReconciliation.installments', { from: Math.min(...numbers), to: Math.max(...numbers) });
+    const numbers = installments.map(i => i.number).sort((a, b) => a - b).map(String);
+    return this.translate.instant('myMoneyReconciliation.installments', {
+      count: numbers.length,
+      numbers: new Intl.ListFormat(this.locale(), { style: 'long', type: 'conjunction' }).format(numbers),
+    });
   };
 
   protected installmentsTotal = (installments: MyMoneyReconciliationInstallmentApiModel[]): number =>

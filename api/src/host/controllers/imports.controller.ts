@@ -35,6 +35,7 @@ import {
 import {
   ApplyMyMoneyPayoutApiRequest,
   ApplyMyMoneyReconciliationApiRequest,
+  IgnoreMyMoneyReconciliationApiRequest,
   UpdateMyMoneyCategoryMappingApiRequest,
   UpsertMyMoneyDescriptionRuleApiRequest,
 } from '../models/imports';
@@ -108,6 +109,17 @@ export class ImportsController {
       savingsGoalId: apiRequest.savingsGoalId,
       registerPayout: apiRequest.registerPayout,
     });
+  }
+
+  // "No corresponde": la transferencia no paga ninguna cuota (se deshace con el DELETE de abajo)
+  @Post('mymoney/reconciliation/:importedMovementId/ignore')
+  @HttpCode(200)
+  async ignoreReconciliation(
+    @Param('importedMovementId', ParseIntPipe) importedMovementId: number,
+    @Body() apiRequest: IgnoreMyMoneyReconciliationApiRequest,
+  ): Promise<MyMoneyReconciliationModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    return this.reconciliationManagerService.ignore(userId, apiRequest.month, importedMovementId);
   }
 
   @Delete('mymoney/reconciliation/:importedMovementId')

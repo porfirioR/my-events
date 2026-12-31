@@ -43,6 +43,8 @@ export interface ReconciliationMovement {
   target: ReconciliationTarget | null;
   // Cuotas con las que ya está conciliado (vacío = sin conciliar)
   linkedInstallments: InstallmentRef[];
+  // El usuario dijo que no corresponde a ninguna cuota: no se le propone nada
+  ignored?: boolean;
 }
 
 export type ReconciliationStatus =
@@ -55,7 +57,9 @@ export type ReconciliationStatus =
   // Va a un ahorro o préstamo pero no se encontró la cuota
   | 'unmatched'
   // El ahorro no tiene cuotas (aportes libres, p. ej. un fondo mutuo): no hay nada que conciliar
-  | 'noInstallments';
+  | 'noInstallments'
+  // El usuario la marcó como "No corresponde": no paga ninguna cuota
+  | 'ignored';
 
 export interface ReconciliationRow {
   movement: ReconciliationMovement;
@@ -210,7 +214,12 @@ export class MyMoneyReconciliationHelper {
       rows.set(movement.id, this.row(movement, installments, 'reconciled'));
     });
 
-    const pending = candidates.filter(m => m.linkedInstallments.length === 0);
+    // 1b. Lo que el usuario marcó como "No corresponde"
+    candidates.filter(m => m.ignored && m.linkedInstallments.length === 0).forEach(movement => {
+      rows.set(movement.id, this.row(movement, [], 'ignored'));
+    });
+
+    const pending = candidates.filter(m => m.linkedInstallments.length === 0 && !m.ignored);
 
     // 2. Ahorros sin cuotas: aportes libres
     pending.filter(m => targetInstallments(m).length === 0).forEach(movement => {

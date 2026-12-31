@@ -164,6 +164,22 @@ export const ImportsStore = signalStore(
       ),
     ),
 
+    // "No corresponde": la transferencia no paga ninguna cuota (se deshace con unreconcile)
+    ignoreReconciliation: rxMethod<{ month: string; importedMovementId: number }>(
+      pipe(
+        tap(() => patchState(store, { isReconciliationApplying: true, reconciliationApplyResult: null })),
+        concatMap(({ month, importedMovementId }) =>
+          importApiService.ignoreReconciliation(month, importedMovementId).pipe(
+            tap(reconciliation => patchState(store, { reconciliation, isReconciliationApplying: false })),
+            catchError(() => {
+              patchState(store, { isReconciliationApplying: false });
+              return of(null);
+            }),
+          ),
+        ),
+      ),
+    ),
+
     unreconcile: rxMethod<{ month: string; importedMovementId: number }>(
       pipe(
         tap(() => patchState(store, { isReconciliationApplying: true, reconciliationApplyResult: null })),
