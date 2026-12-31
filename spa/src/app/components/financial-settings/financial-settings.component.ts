@@ -21,6 +21,7 @@ interface FinancialSettingsFormGroup {
   debtGreenPercentage: FormControl<number | null>;
   debtYellowPercentage: FormControl<number | null>;
   monthlySummaryEmail: FormControl<boolean>;
+  weeklyRemindersEmail: FormControl<boolean>;
 }
 
 // El verde tiene que ser más exigente que el amarillo (en cuotas, más bajo es mejor)
@@ -60,6 +61,7 @@ export class FinancialSettingsComponent implements OnInit {
     debtGreenPercentage: new FormControl(30, [Validators.required, Validators.min(0), Validators.max(999)]),
     debtYellowPercentage: new FormControl(40, [Validators.required, Validators.min(0), Validators.max(999)]),
     monthlySummaryEmail: new FormControl(true, { nonNullable: true }),
+    weeklyRemindersEmail: new FormControl(true, { nonNullable: true }),
   }, {
     validators: [
       thresholdOrder('cushionGreenMonths', 'cushionYellowMonths', false, 'cushionOrder'),
@@ -86,6 +88,7 @@ export class FinancialSettingsComponent implements OnInit {
           debtGreenPercentage: t.debtGreenPercentage,
           debtYellowPercentage: t.debtYellowPercentage,
           monthlySummaryEmail: settings.monthlySummaryEmail,
+          weeklyRemindersEmail: settings.weeklyRemindersEmail ?? true,
         });
       },
       error: (e) => {
@@ -112,6 +115,7 @@ export class FinancialSettingsComponent implements OnInit {
       +v.debtGreenPercentage!, +v.debtYellowPercentage!,
       v.monthlySummaryEmail,
       this.translate.getCurrentLang() === 'en' ? 'en' : 'es',
+      v.weeklyRemindersEmail,
     );
 
     this.dashboardStore.saveFinancialSettings(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

@@ -153,6 +153,19 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () => import('./components/cash-flow-forecast/cash-flow-forecast.component').then((x) => x.CashFlowForecastComponent),
       },
+      // Resumen del año (#313); sin año: en enero el que terminó, después el actual
+      {
+        path: 'year-in-review',
+        title: 'Year in review',
+        canActivate: [authGuard],
+        loadComponent: () => import('./components/year-in-review/year-in-review.component').then((x) => x.YearInReviewComponent),
+      },
+      {
+        path: 'year-in-review/:year',
+        title: 'Year in review',
+        canActivate: [authGuard],
+        loadComponent: () => import('./components/year-in-review/year-in-review.component').then((x) => x.YearInReviewComponent),
+      },
       {
         path: 'debts',
         title: 'Debts',

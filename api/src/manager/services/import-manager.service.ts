@@ -41,6 +41,9 @@ interface MyMoneyImportAnalysis {
   model: MyMoneyImportPlanModel;
 }
 
+// Mes lejano: el tope vigente es el último cargado, aunque empiece en un mes futuro
+const LATEST_MONTH = '9999-12';
+
 // Importación de movimientos desde MyMoney (epic #213): lectura del archivo (#230), mapeo de
 // categorías y descripciones (#231), guardado idempotente de movimientos (#232) y ahorros con
 // cobros (#286).
@@ -86,11 +89,37 @@ export class ImportManagerService {
   // ==================== CATEGORÍAS ====================
 
   public getCategoryMappings = async (userId: number): Promise<MyMoneyCategoryMappingModel[]> => {
-    const [mappings, counts] = await Promise.all([
+    const [mappings, counts, budgeted] = await Promise.all([
       this.categoryMappingAccessService.getAll(userId),
       this.importedMovementAccessService.countByCategory(userId),
+      this.budgetedCategories(userId),
     ]);
-    return mappings.map(mapping => this.mapCategoryToModel(mapping, counts));
+    return mappings.map(mapping => this.mapCategoryToModel(mapping, counts, budgeted));
+  };
+
+  // Borra una categoría que ya no se usa (p. ej. una que se borró en MyMoney y cuyos movimientos se
+  // pasaron a otra). No se puede si tiene movimientos importados o un tope vigente en Presupuesto.
+  // Si todavía existe en MyMoney, vuelve a aparecer en el próximo import.
+  public deleteCategoryMapping = async (userId: number, id: number): Promise<void> => {
+    const mapping = await this.categoryMappingAccessService.getById(id, userId);
+    const [counts, budgeted] = await Promise.all([
+      this.importedMovementAccessService.countByCategory(userId),
+      this.budgetedCategories(userId),
+    ]);
+    if ((counts.get(mapping.categoryExternalId) ?? 0) > 0) throw new BadRequestException('categoryHasMovements');
+    if (budgeted.has(mapping.categoryExternalId)) throw new BadRequestException('categoryHasBudget');
+
+    // Un tope que ya se quitó deja filas en 0 o vacías: se van con la categoría
+    await this.budgetAccessService.deleteByCategory(userId, mapping.categoryExternalId);
+    await this.categoryMappingAccessService.delete(id, userId);
+  };
+
+  // Categorías con un tope vigente (el último cargado, de my-events o de MyMoney)
+  private budgetedCategories = async (userId: number): Promise<Set<string>> => {
+    const rows = (await this.budgetAccessService.getAll(userId))
+      .map(row => ({ categoryExternalId: row.categoryExternalId, source: row.source, validFrom: row.validFrom, amount: row.amount }));
+    const ids = new Set(rows.map(row => row.categoryExternalId));
+    return new Set([...ids].filter(id => BudgetHelper.effective(rows, id, LATEST_MONTH).amount !== null));
   };
 
   // Agrega las categorías nuevas del export (con su clasificación por defecto o heredada) y actualiza
@@ -296,7 +325,7 @@ export class ImportManagerService {
       ? await this.validateTarget(request.userId, request.accountId, request.savingsGoalId, request.loanId, false)
       : new MyMoneyLinkTarget(null, null, null);
 
-    const [mapping, counts] = await Promise.all([
+    const [mapping, counts, budgeted] = await Promise.all([
       this.categoryMappingAccessService.update(new UpdateMyMoneyCategoryMappingAccessRequest(
         request.id,
         request.userId,
@@ -306,8 +335,9 @@ export class ImportManagerService {
         target,
       )),
       this.importedMovementAccessService.countByCategory(request.userId),
+      this.budgetedCategories(request.userId),
     ]);
-    return this.mapCategoryToModel(mapping, counts);
+    return this.mapCategoryToModel(mapping, counts, budgeted);
   };
 
   // ==================== DESCRIPCIONES ====================
@@ -363,7 +393,11 @@ export class ImportManagerService {
       values.note,
     );
 
-  private mapCategoryToModel = (mapping: MyMoneyCategoryMappingAccessModel, counts: Map<string, number>): MyMoneyCategoryMappingModel =>
+  private mapCategoryToModel = (
+    mapping: MyMoneyCategoryMappingAccessModel,
+    counts: Map<string, number>,
+    budgeted: Set<string> = new Set(),
+  ): MyMoneyCategoryMappingModel =>
     new MyMoneyCategoryMappingModel(
       mapping.id,
       mapping.categoryExternalId,
@@ -377,6 +411,7 @@ export class ImportManagerService {
       mapping.target.loanId,
       mapping.needsReview,
       counts.get(mapping.categoryExternalId) ?? 0,
+      budgeted.has(mapping.categoryExternalId),
     );
 
   private mapRuleToModel = (rule: MyMoneyDescriptionRuleAccessModel): MyMoneyDescriptionRuleModel =>

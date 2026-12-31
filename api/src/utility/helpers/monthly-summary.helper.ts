@@ -168,7 +168,7 @@ const TEXTS: Record<SummaryLanguage, Record<string, string>> = {
   },
 };
 
-const LOCALES: Record<SummaryLanguage, string> = { es: 'es-PY', en: 'en-US' };
+export const LOCALES: Record<SummaryLanguage, string> = { es: 'es-PY', en: 'en-US' };
 
 const MATURITY_TYPE_KEYS: Record<MaturityEventType, string> = {
   [MaturityEventType.SavingsMaturity]: 'savingsMaturity',
@@ -177,7 +177,7 @@ const MATURITY_TYPE_KEYS: Record<MaturityEventType, string> = {
   [MaturityEventType.LoanEnd]: 'loanEnd',
 };
 
-const STATUS_COLORS: Record<SummaryHealthStatus, string> = { good: '#16a34a', warning: '#d97706', bad: '#dc2626' };
+export const STATUS_COLORS: Record<SummaryHealthStatus, string> = { good: '#16a34a', warning: '#d97706', bad: '#dc2626' };
 const PRIMARY = EMAIL_COLORS.primary;
 
 export class MonthlySummaryHelper {
@@ -280,7 +280,7 @@ export class MonthlySummaryHelper {
   }
 }
 
-class Formatter {
+export class Formatter {
   private readonly locale: string;
   private readonly currency: Intl.NumberFormat;
 
@@ -306,32 +306,32 @@ class Formatter {
   };
 }
 
-const format = (text: string, values: Record<string, string>): string =>
+export const format = (text: string, values: Record<string, string>): string =>
   Object.entries(values).reduce((result, [key, value]) => result.split(`{${key}}`).join(value), text);
 
 // Los nombres los escribe el usuario: se escapan antes de ir al HTML
-const escape = (text: string): string => text
+export const escape = (text: string): string => text
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-const muted = (text: string): string => `<span style="color: #888; font-size: 13px;">${text}</span>`;
+export const muted = (text: string): string => `<span style="color: #888; font-size: 13px;">${text}</span>`;
 
-const section = (title: string, rows: string[]): string => `
+export const section = (title: string, rows: string[]): string => `
         <h3 style="color: ${PRIMARY}; font-size: 16px; margin: 24px 0 8px; border-bottom: 1px solid #eee; padding-bottom: 4px;">${title}</h3>
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">${rows.join('')}</table>`;
 
-const row = (label: string, value: string): string =>
+export const row = (label: string, value: string): string =>
   `<tr><td style="padding: 4px 0;">${label}</td><td style="padding: 4px 0; text-align: right; white-space: nowrap;">${value}</td></tr>`;
 
-const totalRow = (label: string, value: string): string =>
+export const totalRow = (label: string, value: string): string =>
   `<tr><td style="padding: 6px 0; font-weight: bold;">${label}</td><td style="padding: 6px 0; text-align: right; font-weight: bold; white-space: nowrap;">${value}</td></tr>`;
 
-const loanRow = (loan: SummaryLoan, t: Record<string, string>, fmt: Formatter): string => {
+export const loanRow = (loan: SummaryLoan, t: Record<string, string>, fmt: Formatter): string => {
   const details = [
     ...(loan.counterpartName ? [escape(loan.counterpartName)] : []),
     ...(loan.dueDate ? [fmt.day(loan.dueDate)] : []),
@@ -340,7 +340,7 @@ const loanRow = (loan: SummaryLoan, t: Record<string, string>, fmt: Formatter): 
   return row(`${escape(loan.name)}<br>${muted(details.join(' · '))}`, loan.dueDate ? fmt.money(loan.amount) : '');
 };
 
-const healthRow = (
+export const healthRow = (
   label: string,
   indicator: SummaryIndicator,
   display: (value: number) => string,

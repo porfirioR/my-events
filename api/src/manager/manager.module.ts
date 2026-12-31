@@ -14,6 +14,8 @@ import { MyMoneyReconciliationManagerService } from './services/mymoney-reconcil
 import { DashboardManagerService } from './services/dashboard-manager.service';
 import { ImportManagerService } from './services/import-manager.service';
 import { MonthlySummaryManagerService } from './services/monthly-summary-manager.service';
+import { WeeklyRemindersManagerService } from './services/weekly-reminders-manager.service';
+import { YearInReviewManagerService } from './services/year-in-review-manager.service';
 import { McpManagerService } from './services/mcp-manager.service';
 import { OAuthManagerService } from './services/oauth-manager.service';
 import { AssetManagerService } from './services/asset-manager.service';
@@ -69,6 +71,16 @@ import { BlobModule } from '../access/blob/blob.module';
     {
       provide: JOBS_TOKENS.MONTHLY_SUMMARY_MANAGER_SERVICE,
       useExisting: MonthlySummaryManagerService,
+    },
+    WeeklyRemindersManagerService,
+    {
+      provide: JOBS_TOKENS.WEEKLY_REMINDERS_MANAGER_SERVICE,
+      useExisting: WeeklyRemindersManagerService,
+    },
+    YearInReviewManagerService,
+    {
+      provide: JOBS_TOKENS.YEAR_IN_REVIEW_MANAGER_SERVICE,
+      useExisting: YearInReviewManagerService,
     },
     McpManagerService,
     {
@@ -129,6 +141,8 @@ import { BlobModule } from '../access/blob/blob.module';
     IMPORT_TOKENS.MANAGER_SERVICE,
     IMPORT_TOKENS.RECONCILIATION_MANAGER_SERVICE,
     JOBS_TOKENS.MONTHLY_SUMMARY_MANAGER_SERVICE,
+    JOBS_TOKENS.WEEKLY_REMINDERS_MANAGER_SERVICE,
+    JOBS_TOKENS.YEAR_IN_REVIEW_MANAGER_SERVICE,
     MCP_TOKENS.MANAGER_SERVICE,
     OAUTH_TOKENS.MANAGER_SERVICE,
     ASSET_TOKENS.MANAGER_SERVICE,

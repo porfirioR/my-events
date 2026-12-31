@@ -67,6 +67,16 @@ export class MyMoneyCategoryMappingAccessService extends BaseAccessService imple
     if (error) throw new InternalServerErrorException(error.message);
   };
 
+  public delete = async (id: number, userId: number): Promise<void> => {
+    const { error } = await this.dbContext
+      .from(TableEnum.MyMoneyCategoryMappings)
+      .delete()
+      .eq(DatabaseColumns.EntityId, id)
+      .eq(DatabaseColumns.UserId, userId);
+
+    if (error) throw new InternalServerErrorException(error.message);
+  };
+
   public rename = async (id: number, userId: number, categoryName: string): Promise<void> => {
     const { error } = await this.dbContext
       .from(TableEnum.MyMoneyCategoryMappings)

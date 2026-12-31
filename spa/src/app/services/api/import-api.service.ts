@@ -63,6 +63,10 @@ export class ImportApiService {
   updateCategoryMapping = (id: number, request: UpdateMyMoneyCategoryMappingApiRequest): Observable<MyMoneyCategoryMappingApiModel> =>
     this.httpClient.put<MyMoneyCategoryMappingApiModel>(`${this.section}/mymoney/category-mappings/${id}`, request);
 
+  // Solo categorías sin movimientos ni tope vigente
+  deleteCategoryMapping = (id: number): Observable<unknown> =>
+    this.httpClient.delete(`${this.section}/mymoney/category-mappings/${id}`);
+
   getDescriptionRules = (): Observable<MyMoneyDescriptionRuleApiModel[]> =>
     this.httpClient.get<MyMoneyDescriptionRuleApiModel[]>(`${this.section}/mymoney/description-rules`);
 

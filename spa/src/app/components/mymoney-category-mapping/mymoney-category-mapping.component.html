@@ -109,14 +109,24 @@
 
                 <!-- Junto al detalle (no al borde de la fila); outline primary como las demás acciones por fila,
                      para no competir con el botón principal de la página -->
-                <div class="md:col-span-2 flex">
+                <div class="md:col-span-2 flex items-center gap-1">
                   @if (isSaving(row.mapping.id)) {
                     <span class="loading loading-spinner loading-sm" [attr.aria-label]="'common.loading' | translate"></span>
-                  } @else if (row.mapping.needsReview) {
-                    <button type="button" class="btn btn-sm btn-outline btn-primary" (click)="markReviewed(row)">
-                      <i class="fas fa-check" aria-hidden="true"></i>
-                      {{ 'myMoneyMapping.markReviewed' | translate }}
-                    </button>
+                  } @else {
+                    @if (row.mapping.needsReview) {
+                      <button type="button" class="btn btn-sm btn-outline btn-primary" (click)="markReviewed(row)">
+                        <i class="fas fa-check" aria-hidden="true"></i>
+                        {{ 'myMoneyMapping.markReviewed' | translate }}
+                      </button>
+                    }
+                    <!-- Solo las que no tienen movimientos (p. ej. borradas en MyMoney) -->
+                    @if (canDelete(row)) {
+                      <button type="button" class="btn btn-ghost btn-sm text-error" (click)="deleteCategory(row)"
+                        [title]="'myMoneyMapping.deleteCategoryHint' | translate"
+                        [attr.aria-label]="('common.delete' | translate) + ' ' + categoryName(row.mapping.categoryName)">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
+                      </button>
+                    }
                   }
                 </div>
               </li>

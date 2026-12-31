@@ -6,6 +6,21 @@
       <p class="text-sm text-base-content/60 mt-1">{{ 'dashboard.subtitle' | translate }}</p>
     </header>
 
+    <!-- Resumen del año (#313): solo en enero, con el año que terminó -->
+    @if (reviewYear) {
+      <a [routerLink]="['/year-in-review', reviewYear]"
+        class="group flex items-center gap-4 rounded-2xl p-5 bg-primary/10 border border-primary/20 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+        <span class="w-11 h-11 shrink-0 rounded-xl grid place-items-center bg-primary/15 text-primary">
+          <i class="fas fa-calendar-check text-lg" aria-hidden="true"></i>
+        </span>
+        <span class="flex-1 min-w-0">
+          <span class="block font-semibold text-base-content">{{ 'yearInReview.dashboardTitle' | translate: { year: reviewYear } }}</span>
+          <span class="block text-sm text-base-content/70">{{ 'yearInReview.dashboardHint' | translate }}</span>
+        </span>
+        <i class="fas fa-arrow-right text-primary transition-transform group-hover:translate-x-0.5" aria-hidden="true"></i>
+      </a>
+    }
+
     <!-- Patrimonio -->
     <app-net-worth-section />
 

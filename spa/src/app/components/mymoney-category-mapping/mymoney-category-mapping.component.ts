@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HelpTipComponent } from '../help-tip/help-tip.component';
 import { map, startWith } from 'rxjs';
@@ -70,6 +71,7 @@ export class MyMoneyCategoryMappingComponent {
   @ViewChild(ConfirmDialogComponent) confirmDialog!: ConfirmDialogComponent;
 
   private translate = inject(TranslateService);
+  private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private importsStore = useImportsStore();
   private accountsStore = useAccountsStore();
@@ -226,6 +228,35 @@ export class MyMoneyCategoryMappingComponent {
       id: this.editingRuleId(),
       request: { pattern: pattern.trim(), ...this.parseTarget(target ?? NO_TARGET) },
       onSuccess: () => this.resetRuleForm(),
+    });
+  };
+
+  // Solo las que no tienen movimientos importados. Con tope vigente no se puede: se avisa por qué
+  protected canDelete = (row: MappingRow): boolean => row.mapping.movementCount === 0;
+
+  protected deleteCategory = (row: MappingRow): void => {
+    const name = this.categoryName(row.mapping.categoryName);
+    if (row.mapping.hasBudget) {
+      // No se puede borrar: se explica por qué y se ofrece ir a quitar el tope
+      this.pendingCallback = result => {
+        if (result.confirmed) this.router.navigate(['/budgets']);
+      };
+      this.confirmDialog.open({
+        title: this.translate.instant('myMoneyMapping.deleteCategoryTitle'),
+        message: this.translate.instant('myMoneyMapping.deleteCategoryHasBudget', { name }),
+        confirmLabel: this.translate.instant('myMoneyMapping.goToBudgets'),
+        type: 'warning',
+      });
+      return;
+    }
+    this.pendingCallback = result => {
+      if (result.confirmed) this.importsStore.deleteCategoryMapping(row.mapping.id);
+    };
+    this.confirmDialog.open({
+      title: this.translate.instant('myMoneyMapping.deleteCategoryTitle'),
+      message: this.translate.instant('myMoneyMapping.deleteCategoryMessage', { name }),
+      confirmLabel: this.translate.instant('common.delete'),
+      type: 'error',
     });
   };
 

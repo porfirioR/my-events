@@ -7,6 +7,7 @@ import { useAssetsStore } from './assets.store';
 import { useBudgetsStore } from './budgets.store';
 import { useRecurringExpensesStore } from './recurring-expenses.store';
 import { useDebtPayoffStore } from './debt-payoff.store';
+import { useYearInReviewStore } from './year-in-review.store';
 import { useDashboardStore } from './dashboard.store';
 import { useCollaboratorStore, useSavingsStore, useTransactionStore, useTravelStore } from '.';
 
@@ -59,6 +60,7 @@ export const AuthStore = signalStore(
     budgetsStore = useBudgetsStore(),
     recurringExpensesStore = useRecurringExpensesStore(),
     debtPayoffStore = useDebtPayoffStore(),
+    yearInReviewStore = useYearInReviewStore(),
     dashboardStore = useDashboardStore(),
   ) => ({
     loginStart: () => patchState(store, { loginLoading: true, error: null }),
@@ -128,6 +130,7 @@ export const AuthStore = signalStore(
       budgetsStore.clearAll();
       recurringExpensesStore.clearAll();
       debtPayoffStore.clearAll();
+      yearInReviewStore.clearAll();
       dashboardStore.clearFinancialData();
     },
 

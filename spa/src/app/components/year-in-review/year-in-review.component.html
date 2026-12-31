@@ -1,0 +1,270 @@
+<section aria-labelledby="year-in-review-heading">
+
+  <!-- Cabecera con el cambio de año -->
+  <header class="pb-4 border-b border-base-300 dark:border-base-100 flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h2 id="year-in-review-heading" class="text-xl font-semibold text-base-content flex items-center gap-2">
+        <i class="fas fa-calendar-check text-primary" aria-hidden="true"></i>
+        {{ 'yearInReview.title' | translate: { year: year() } }}
+      </h2>
+      <p class="text-sm text-base-content/60 mt-1">
+        {{ (review()?.inProgress ? 'yearInReview.subtitleInProgress' : 'yearInReview.subtitle') | translate: { year: year() } }}
+      </p>
+    </div>
+    <div class="join shrink-0" role="group" [attr.aria-label]="'yearInReview.changeYear' | translate">
+      <button type="button" class="btn btn-sm join-item" [disabled]="year() <= minYear" (click)="goToYear(year() - 1)"
+        [attr.aria-label]="'yearInReview.previousYear' | translate">
+        <i class="fas fa-chevron-left" aria-hidden="true"></i>
+      </button>
+      <span class="btn btn-sm join-item pointer-events-none tabular-nums">{{ year() }}</span>
+      <button type="button" class="btn btn-sm join-item" [disabled]="year() >= maxYear" (click)="goToYear(year() + 1)"
+        [attr.aria-label]="'yearInReview.nextYear' | translate">
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+  </header>
+
+  @if (isLoading()) {
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
+      <div class="skeleton h-28 w-full rounded-2xl md:col-span-2"></div>
+      <div class="skeleton h-56 w-full rounded-2xl"></div>
+      <div class="skeleton h-56 w-full rounded-2xl"></div>
+    </div>
+  } @else if (hasError()) {
+    <div class="flex flex-wrap items-center gap-3 text-sm text-error py-6">
+      <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{ 'yearInReview.loadError' | translate }}</span>
+      <button type="button" class="btn btn-sm btn-ghost" (click)="reload()">
+        <i class="fas fa-rotate-right mr-1" aria-hidden="true"></i>{{ 'netWorth.retry' | translate }}
+      </button>
+    </div>
+  } @else if (isEmpty()) {
+    <div class="py-10 text-center max-w-md mx-auto">
+      <i class="fas fa-seedling text-4xl text-base-content/30" aria-hidden="true"></i>
+      <p class="mt-3 font-medium text-base-content">{{ 'yearInReview.emptyTitle' | translate: { year: year() } }}</p>
+      <p class="mt-1 text-sm text-base-content/60">{{ 'yearInReview.emptyHint' | translate }}</p>
+      <a class="btn btn-sm btn-primary mt-4" routerLink="/accounts/balances">{{ 'yearInReview.loadBalances' | translate }}</a>
+    </div>
+  } @else if (review(); as r) {
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
+
+      <!-- Frase de cierre -->
+      @if (closing().length > 0) {
+        <div class="review-card md:col-span-2 rounded-2xl p-6 bg-primary/10 border border-primary/20" style="--delay: 0ms">
+          <p class="text-xs font-semibold uppercase tracking-wide text-primary">
+            {{ (r.inProgress ? 'yearInReview.soFarLabel' : 'yearInReview.closingLabel') | translate: { year: r.year } }}
+          </p>
+          <p class="mt-2 text-lg md:text-xl font-semibold text-base-content leading-snug">{{ closing().join(' ') }}</p>
+        </div>
+      }
+
+      <!-- Patrimonio -->
+      @if (r.netWorth; as n) {
+        <article class="review-card bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5" style="--delay: 80ms" aria-labelledby="review-net-worth">
+          <h3 id="review-net-worth" class="text-sm font-semibold text-base-content/70 flex items-center gap-2">
+            <i class="fas fa-landmark text-emerald-500" aria-hidden="true"></i>{{ 'yearInReview.netWorthTitle' | translate }}
+          </h3>
+          <p class="mt-3 text-3xl font-bold tabular-nums flex items-baseline flex-wrap gap-x-2" [ngClass]="n.change < 0 ? 'text-error' : 'text-success'">
+            <i class="fas text-xl" [ngClass]="n.change < 0 ? 'fa-arrow-trend-down' : 'fa-arrow-trend-up'" aria-hidden="true"></i>
+            {{ formatSigned(n.change) }}
+            @if (n.changePercentage !== null) {
+              <span class="text-base font-semibold">({{ formatPercentage(n.changePercentage) }})</span>
+            }
+          </p>
+          <dl class="mt-4 text-sm space-y-1">
+            <div class="flex justify-between gap-3">
+              <dt class="text-base-content/70 first-letter:uppercase">{{ 'yearInReview.atEndOf' | translate: { month: formatMonth(n.startMonth) } }}</dt>
+              <dd class="tabular-nums">{{ formatCurrency(n.start) }}</dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-base-content/70 first-letter:uppercase">{{ (r.inProgress ? 'yearInReview.today' : 'yearInReview.atEndOf') | translate: { month: formatMonth(n.endMonth) } }}</dt>
+              <dd class="tabular-nums font-semibold">{{ formatCurrency(n.end) }}</dd>
+            </div>
+          </dl>
+          <ul class="mt-4 space-y-1.5 text-sm" role="list">
+            @if (n.bestMonth; as best) {
+              <li class="flex items-center gap-2">
+                <i class="fas fa-trophy text-amber-500 w-4 text-center" aria-hidden="true"></i>
+                <span>{{ 'yearInReview.bestMonth' | translate: { month: formatMonthShort(best.month) } }}</span>
+                <span class="ml-auto tabular-nums text-success">{{ formatSigned(best.change) }}</span>
+              </li>
+            }
+            @if (n.worstMonth; as worst) {
+              <li class="flex items-center gap-2">
+                <i class="fas fa-arrow-down text-base-content/50 w-4 text-center" aria-hidden="true"></i>
+                <span>{{ 'yearInReview.worstMonth' | translate: { month: formatMonthShort(worst.month) } }}</span>
+                <span class="ml-auto tabular-nums text-error">{{ formatSigned(worst.change) }}</span>
+              </li>
+            }
+          </ul>
+          @if (n.partial) {
+            <p class="mt-3 text-xs text-base-content/60 flex items-start gap-1.5">
+              <i class="fas fa-circle-info mt-0.5" aria-hidden="true"></i>
+              <span>{{ 'yearInReview.partial' | translate: { month: formatMonth(n.startMonth) } }}</span>
+            </p>
+          }
+        </article>
+      }
+
+      <!-- Ahorro -->
+      @if (r.savings; as s) {
+        <article class="review-card bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5" style="--delay: 160ms" aria-labelledby="review-savings">
+          <h3 id="review-savings" class="text-sm font-semibold text-base-content/70 flex items-center gap-2">
+            <i class="fas fa-piggy-bank text-cyan-500" aria-hidden="true"></i>{{ 'yearInReview.savingsTitle' | translate }}
+          </h3>
+          <p class="mt-3 text-xs text-base-content/60">{{ 'yearInReview.contributed' | translate }}</p>
+          <p class="text-3xl font-bold tabular-nums text-base-content">{{ formatCurrency(s.contributed) }}</p>
+          <dl class="mt-4 text-sm space-y-1">
+            @if (s.withdrawn > 0) {
+              <div class="flex justify-between gap-3">
+                <dt class="text-base-content/70">{{ 'yearInReview.withdrawn' | translate }}</dt>
+                <dd class="tabular-nums">{{ formatCurrency(s.withdrawn) }}</dd>
+              </div>
+            }
+            @if (s.gain > 0) {
+              <div class="flex justify-between gap-3">
+                <dt class="text-base-content/70">{{ 'yearInReview.gain' | translate }}</dt>
+                <dd class="tabular-nums text-success">+{{ formatCurrency(s.gain) }}</dd>
+              </div>
+            }
+          </dl>
+          @if (s.payouts.length > 0) {
+            <p class="mt-4 text-xs font-semibold text-base-content/60">{{ 'yearInReview.payouts' | translate: { count: s.payouts.length } }}</p>
+            <ul class="mt-2 space-y-2 text-sm" role="list">
+              @for (p of s.payouts; track $index) {
+                <li class="flex items-center gap-2">
+                  <span class="text-xs text-base-content/60 w-14 shrink-0">{{ formatDay(p.date) }}</span>
+                  <span class="flex-1 min-w-0 truncate">{{ p.name }}</span>
+                  <span class="tabular-nums">{{ formatCurrency(p.amount) }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+      }
+
+      <!-- Deudas -->
+      @if (r.debts; as d) {
+        <article class="review-card bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5" style="--delay: 240ms" aria-labelledby="review-debts">
+          <h3 id="review-debts" class="text-sm font-semibold text-base-content/70 flex items-center gap-2">
+            <i class="fas fa-hand-holding-dollar text-rose-500" aria-hidden="true"></i>{{ 'yearInReview.debtsTitle' | translate }}
+          </h3>
+          <p class="mt-3 text-xs text-base-content/60">{{ 'yearInReview.paid' | translate: { count: d.paymentCount } }}</p>
+          <p class="text-3xl font-bold tabular-nums text-base-content">{{ formatCurrency(d.paid) }}</p>
+          <dl class="mt-4 text-sm space-y-1">
+            <div class="flex justify-between gap-3">
+              <dt class="text-base-content/70">{{ 'yearInReview.debtStart' | translate }}</dt>
+              <dd class="tabular-nums">{{ formatCurrency(d.start) }}</dd>
+            </div>
+            <div class="flex justify-between gap-3">
+              <dt class="text-base-content/70">{{ (r.inProgress ? 'yearInReview.debtToday' : 'yearInReview.debtEnd') | translate }}</dt>
+              <dd class="tabular-nums font-semibold">{{ formatCurrency(d.end) }}</dd>
+            </div>
+          </dl>
+          @if (d.reduction !== 0) {
+            <p class="mt-2 text-sm flex items-center gap-1.5" [ngClass]="d.reduction > 0 ? 'text-success' : 'text-warning'">
+              <i class="fas" [ngClass]="d.reduction > 0 ? 'fa-circle-check' : 'fa-triangle-exclamation'" aria-hidden="true"></i>
+              <span class="text-base-content">
+                {{ (d.reduction > 0 ? 'yearInReview.debtDown' : 'yearInReview.debtUp') | translate: { amount: formatCurrency(d.reduction > 0 ? d.reduction : -d.reduction) } }}
+              </span>
+            </p>
+          }
+          @if (d.finishedLoans.length > 0) {
+            <p class="mt-4 text-xs font-semibold text-base-content/60">{{ 'yearInReview.finishedLoans' | translate }}</p>
+            <ul class="mt-2 flex flex-wrap gap-2" role="list">
+              @for (l of d.finishedLoans; track $index) {
+                <li class="badge badge-sm badge-soft gap-1 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-0">
+                  <i class="fas fa-flag-checkered" aria-hidden="true"></i>{{ l.name }}
+                  <span class="opacity-70">· {{ formatDay(l.date) }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+      }
+
+      <!-- Gastos de MyMoney -->
+      @if (r.spending; as sp) {
+        <article class="review-card bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5" style="--delay: 320ms" aria-labelledby="review-spending">
+          <h3 id="review-spending" class="text-sm font-semibold text-base-content/70 flex items-center gap-2">
+            <i class="fas fa-cart-shopping text-violet-500" aria-hidden="true"></i>{{ 'yearInReview.spendingTitle' | translate }}
+          </h3>
+          <p class="mt-3 text-xs text-base-content/60">{{ 'yearInReview.spendingTotal' | translate }}</p>
+          <p class="text-3xl font-bold tabular-nums text-base-content">{{ formatCurrency(sp.total) }}</p>
+          @if (sp.previousYear; as prev) {
+            <p class="mt-1 text-sm flex items-center gap-1.5" [ngClass]="prev.change > 0 ? 'text-warning' : 'text-success'">
+              <i class="fas" [ngClass]="prev.change > 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'" aria-hidden="true"></i>
+              <span class="text-base-content/80">
+                {{ (prev.change > 0 ? 'yearInReview.spentMore' : 'yearInReview.spentLess') | translate: {
+                  amount: formatCurrency(prev.change > 0 ? prev.change : -prev.change),
+                  percentage: formatPercentage(prev.changePercentage),
+                  months: prev.months,
+                  year: r.year - 1
+                } }}
+              </span>
+            </p>
+          }
+
+          @if (topCategories().length > 0) {
+            <p class="mt-4 text-xs font-semibold text-base-content/60">{{ 'yearInReview.topCategories' | translate }}</p>
+            <ul class="mt-2 space-y-2.5" role="list">
+              @for (c of topCategories(); track c.name) {
+                <li class="text-sm">
+                  <div class="flex justify-between gap-3">
+                    <span class="truncate">{{ c.label }}</span>
+                    <span class="tabular-nums shrink-0">{{ formatCurrency(c.amount) }} <span class="text-xs text-base-content/60">· {{ formatNumber(c.percentage) }} %</span></span>
+                  </div>
+                  <div class="h-1.5 w-full rounded-full bg-base-200 dark:bg-base-300 mt-1 overflow-hidden" aria-hidden="true">
+                    <div class="h-full rounded-full bg-violet-500 category-bar" [style.width.%]="c.width"></div>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+          @if (sp.topMonth; as top) {
+            <p class="mt-4 text-sm text-base-content/80">
+              {{ 'yearInReview.topMonth' | translate: { month: formatMonthShort(top.month), amount: formatCurrency(top.amount) } }}
+            </p>
+          }
+          @if (sp.missingMonths.length > 0) {
+            <a role="note" class="alert alert-warning alert-soft text-sm py-2 mt-3" routerLink="/mymoney/import">
+              <i class="fas fa-file-import" aria-hidden="true"></i>
+              <span>{{ 'yearInReview.missingMonths' | translate: { count: sp.missingMonths.length } }}</span>
+            </a>
+          }
+        </article>
+      }
+
+      <!-- Indicadores al cierre -->
+      @if (indicators().length > 0) {
+        <article class="review-card bg-base-100 rounded-2xl border border-base-300/60 shadow-sm p-5 md:col-span-2" style="--delay: 400ms" aria-labelledby="review-health">
+          <h3 id="review-health" class="text-sm font-semibold text-base-content/70 flex items-center gap-2">
+            <i class="fas fa-heart-pulse text-pink-500" aria-hidden="true"></i>
+            {{ (r.inProgress ? 'yearInReview.healthTitleNow' : 'yearInReview.healthTitle') | translate }}
+          </h3>
+          <ul class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4" role="list">
+            @for (i of indicators(); track i.label) {
+              @let s = statusView(i.indicator);
+              <li class="rounded-xl bg-base-200/60 dark:bg-base-300/40 p-4">
+                <p class="text-xs text-base-content/60">{{ i.label | translate }}</p>
+                <p class="mt-1 text-2xl font-bold tabular-nums" [ngClass]="s?.text ?? 'text-base-content'">{{ formatIndicator(i.indicator.value, i.unit) }}</p>
+                @if (s) {
+                  <p class="mt-1 text-xs flex items-center gap-1" [ngClass]="s.text">
+                    <i class="fas {{ s.icon }}" aria-hidden="true"></i><span class="text-base-content/80">{{ s.label | translate }}</span>
+                  </p>
+                }
+              </li>
+            }
+          </ul>
+        </article>
+      }
+
+      @if (!r.spending) {
+        <p class="md:col-span-2 text-xs text-base-content/60 flex items-start gap-1.5">
+          <i class="fas fa-circle-info mt-0.5" aria-hidden="true"></i>
+          <span>{{ 'yearInReview.noSpending' | translate }}</span>
+        </p>
+      }
+    </div>
+  }
+</section>

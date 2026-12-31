@@ -16,3 +16,4 @@ export { useAssetsStore } from './assets.store';
 export { useBudgetsStore } from './budgets.store';
 export { useRecurringExpensesStore } from './recurring-expenses.store';
 export { useDebtPayoffStore } from './debt-payoff.store';
+export { useYearInReviewStore } from './year-in-review.store';

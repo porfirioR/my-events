@@ -415,6 +415,7 @@ export class DashboardManagerService {
       t.debtGreenPercentage, t.debtYellowPercentage,
       request.monthlySummaryEmail,
       request.language,
+      request.weeklyRemindersEmail,
     ));
     return this.toSettingsModel(saved);
   };
@@ -811,7 +812,7 @@ export class DashboardManagerService {
 
   private toSettingsModel = (s: UserFinancialSettingsAccessModel | null): FinancialSettingsModel =>
     s === null
-      ? new FinancialSettingsModel(HEALTH_CURRENCY_ID, null, null, DEFAULT_THRESHOLDS, true, 'es')
+      ? new FinancialSettingsModel(HEALTH_CURRENCY_ID, null, null, DEFAULT_THRESHOLDS, true, 'es', true)
       : new FinancialSettingsModel(
         s.currencyId,
         s.monthlyNetIncome,
@@ -823,6 +824,7 @@ export class DashboardManagerService {
         ),
         s.monthlySummaryEmail,
         s.language,
+        s.weeklyRemindersEmail,
       );
 
   // Solo de préstamos en curso: los saldados o cancelados no tienen cuotas que mirar

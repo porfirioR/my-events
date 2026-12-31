@@ -7,6 +7,7 @@ import { CashFlowForecastApiModel } from '../../models/api/dashboard/cash-flow-f
 import { NetWorthHistoryApiModel } from '../../models/api/dashboard/net-worth-history-api.model';
 import { MaturityCalendarApiModel } from '../../models/api/dashboard/maturity-calendar-api.model';
 import { DebtsOverviewApiModel } from '../../models/api/dashboard/debts-overview-api.model';
+import { YearInReviewApiModel } from '../../models/api/dashboard/year-in-review-api.model';
 import { FinancialHealthApiModel, FinancialSettingsApiModel, UpsertFinancialSettingsApiRequest } from '../../models/api/dashboard/financial-health-api.model';
 
 @Injectable({ providedIn: 'root' })
@@ -39,6 +40,10 @@ export class DashboardApiService {
 
   getHealth = (today: string): Observable<FinancialHealthApiModel> =>
     this.httpClient.get<FinancialHealthApiModel>(`${this.section}/health`, { params: { today } });
+
+  // Resumen del año (#313); el año en curso va hasta today
+  getYearInReview = (year: number, today: string): Observable<YearInReviewApiModel> =>
+    this.httpClient.get<YearInReviewApiModel>(`${this.section}/year-in-review`, { params: { year, today } });
 
   getFinancialSettings = (): Observable<FinancialSettingsApiModel> =>
     this.httpClient.get<FinancialSettingsApiModel>(`${this.section}/financial-settings`);

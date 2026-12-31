@@ -11,4 +11,6 @@ export class UpsertFinancialSettingsApiRequest {
   // Resumen mensual por email (#263); si no viene, queda activado y en español
   monthlySummaryEmail?: boolean | string;
   language?: string;
+  // Avisos semanales por email (#311); si no viene, quedan activados
+  weeklyRemindersEmail?: boolean | string;
 }

@@ -41,6 +41,7 @@ export class UserFinancialSettingsAccessService extends BaseAccessService implem
         debtyellowpercentage: request.debtYellowPercentage,
         monthlysummaryemail: request.monthlySummaryEmail,
         language: request.language,
+        weeklyremindersemail: request.weeklyRemindersEmail,
         dateupdated: new Date().toISOString(),
       }, { onConflict: 'userid' })
       .select()
@@ -65,5 +66,6 @@ export class UserFinancialSettingsAccessService extends BaseAccessService implem
       Number(entity.debtyellowpercentage),
       entity.monthlysummaryemail ?? true,
       entity.language ?? 'es',
+      entity.weeklyremindersemail ?? true,
     );
 }

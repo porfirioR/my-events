@@ -98,6 +98,9 @@
         <legend class="font-semibold text-base-content mb-2">{{ 'financialSettings.emailSection' | translate }}</legend>
         <app-check-box-input formControlName="monthlySummaryEmail" id="monthlySummaryEmail" [label]="'financialSettings.monthlySummaryEmail' | translate" />
         <p class="text-sm text-base-content/60">{{ 'financialSettings.monthlySummaryEmailHint' | translate }}</p>
+        <!-- Avisos semanales (#311) -->
+        <app-check-box-input formControlName="weeklyRemindersEmail" id="weeklyRemindersEmail" [label]="'financialSettings.weeklyRemindersEmail' | translate" />
+        <p class="text-sm text-base-content/60">{{ 'financialSettings.weeklyRemindersEmailHint' | translate }}</p>
       </fieldset>
 
       <!-- Botones -->

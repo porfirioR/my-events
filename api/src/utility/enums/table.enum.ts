@@ -47,6 +47,7 @@ export enum TableEnum {
   Assets = 'assets',
   CategoryBudgets = 'categorybudgets',
   RecurringExpenseDecisions = 'recurringexpensedecisions',
+  SentReminders = 'sentreminders',
 
   // ===== MYMONEY IMPORT TABLES =====
   MyMoneyCategoryMappings = 'mymoneycategorymappings',
