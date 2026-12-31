@@ -16,5 +16,7 @@ export class MyMoneyCategoryMappingModel {
     // Movimientos importados en esta categoría: 0 = sin uso (p. ej. las que MyMoney reemplazó por
     // categorías de sistema)
     public readonly movementCount: number = 0,
+    // Tiene un tope vigente en Presupuesto (#309): no se puede borrar hasta quitarlo
+    public readonly hasBudget: boolean = false,
   ) {}
 }

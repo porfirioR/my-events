@@ -48,6 +48,8 @@ export interface MyMoneyCategoryMappingApiModel extends MyMoneyLinkTargetApiMode
   needsReview: boolean;
   // Movimientos importados en esta categoría: 0 = sin uso
   movementCount: number;
+  // Tiene un tope vigente en Presupuesto: no se puede borrar hasta quitarlo
+  hasBudget: boolean;
 }
 
 export interface MyMoneyCategorySyncApiModel {

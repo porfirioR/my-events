@@ -148,6 +148,14 @@ export class ImportsController {
     return this.importManagerService.syncCategoryMappings(userId, upload.originalname, upload.buffer);
   }
 
+  // Borra una categoría sin movimientos ni tope vigente (p. ej. una que se borró en MyMoney)
+  @Delete('mymoney/category-mappings/:id')
+  async deleteCategoryMapping(@Param('id', ParseIntPipe) id: number): Promise<MessageModel> {
+    const userId = await this.currentUserService.getCurrentUserId();
+    await this.importManagerService.deleteCategoryMapping(userId, id);
+    return new MessageModel('Category mapping deleted successfully');
+  }
+
   @Put('mymoney/category-mappings/:id')
   async updateCategoryMapping(
     @Param('id', ParseIntPipe) id: number,

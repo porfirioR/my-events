@@ -8,4 +8,5 @@ export interface IMyMoneyCategoryMappingAccessService {
   createMany(requests: CreateMyMoneyCategoryMappingAccessRequest[]): Promise<void>;
   rename(id: number, userId: number, categoryName: string): Promise<void>;
   update(request: UpdateMyMoneyCategoryMappingAccessRequest): Promise<MyMoneyCategoryMappingAccessModel>;
+  delete(id: number, userId: number): Promise<void>;
 }

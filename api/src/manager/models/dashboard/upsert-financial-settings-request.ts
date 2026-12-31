@@ -11,5 +11,7 @@ export class UpsertFinancialSettingsRequest {
     public readonly debtYellowPercentage: number,
     public readonly monthlySummaryEmail: boolean,
     public readonly language: string,
+    // Avisos semanales por email (#311)
+    public readonly weeklyRemindersEmail: boolean = true,
   ) {}
 }

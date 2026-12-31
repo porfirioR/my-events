@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { useDashboardStore } from '../../store';
+import { localToday } from '../../store/local-today';
 import { NetWorthSectionComponent } from '../net-worth-section/net-worth-section.component';
 import { NetWorthHistoryChartComponent } from '../net-worth-history-chart/net-worth-history-chart.component';
 import { CashFlowForecastComponent } from '../cash-flow-forecast/cash-flow-forecast.component';
@@ -58,6 +59,9 @@ export class DashboardComponent {
   private summary = this.dashboardStore.summary;
 
   protected isLoaded = computed(() => !!this.summary());
+
+  // Resumen del año (#313): en enero se invita a ver cómo terminó el año anterior
+  protected reviewYear: number | null = localToday().substring(5, 7) === '01' ? Number(localToday().substring(0, 4)) - 1 : null;
 
   // Las clases van literales para que Tailwind las detecte al compilar
   protected modules = computed<DashboardModuleCard[]>(() => {

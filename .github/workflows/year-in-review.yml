@@ -1,0 +1,41 @@
+# Resumen del año por email (#313).
+# Igual que el resumen mensual: la API corre como funciones administradas de Azure Static Web Apps, que solo
+# aceptan disparadores HTTP, así que este workflow hace de reloj y llama al endpoint protegido.
+# Una vez por año: el 2 de enero, con el año anterior. La API registra el envío y no lo repite.
+#
+# Usa los mismos secretos que monthly-summary.yml: API_BASE_URL y JOBS_SECRET.
+name: Year in review email
+
+on:
+  schedule:
+    # 2 de enero a las 12:00 UTC (09:00 en Paraguay). GitHub puede demorarlo unos minutos.
+    - cron: '0 12 2 1 *'
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: 'Armar los emails sin enviarlos'
+        type: boolean
+        default: true
+      year:
+        description: 'Año del resumen (YYYY); vacío = el año anterior'
+        type: string
+        required: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send year in review
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+          # En la corrida programada no hay inputs: se envía de verdad
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dryRun || false }}
+          YEAR: ${{ github.event_name == 'workflow_dispatch' && inputs.year || '' }}
+        run: |
+          url="$API_BASE_URL/api/jobs/year-in-review?dryRun=$DRY_RUN"
+          if [ -n "$YEAR" ]; then url="$url&year=$YEAR"; fi
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            -X POST "$url" \
+            -H "x-jobs-secret: $JOBS_SECRET"

@@ -84,6 +84,11 @@ export const RECURRING_EXPENSE_TOKENS = {
 // Tareas programadas que dispara el workflow de GitHub (#263)
 export const JOBS_TOKENS = {
   MONTHLY_SUMMARY_MANAGER_SERVICE: Symbol('IMonthlySummaryManagerService'),
+  // Avisos semanales (#311)
+  WEEKLY_REMINDERS_MANAGER_SERVICE: Symbol('IWeeklyRemindersManagerService'),
+  SENT_REMINDER_ACCESS_SERVICE: Symbol('ISentReminderAccessService'),
+  // Resumen del año (#313)
+  YEAR_IN_REVIEW_MANAGER_SERVICE: Symbol('IYearInReviewManagerService'),
 };
 
 // Conector de Claude (servidor MCP, #214)

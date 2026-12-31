@@ -20,6 +20,8 @@ export interface FinancialSettingsApiModel {
   // Resumen mensual por email (#263) y su idioma
   monthlySummaryEmail: boolean;
   language: string;
+  // Avisos semanales por email (#311)
+  weeklyRemindersEmail: boolean;
 }
 
 export interface HealthIndicatorApiModel {
@@ -62,5 +64,6 @@ export class UpsertFinancialSettingsApiRequest {
     public monthlySummaryEmail: boolean,
     // El del resumen por email: se guarda el idioma actual de la app
     public language: string,
+    public weeklyRemindersEmail: boolean,
   ) {}
 }

@@ -5,12 +5,22 @@
       <span class="font-medium text-base-content truncate">{{ categoryName(c.name) }}</span>
       @if (!compact) {
         @if (c.isEssential) {
-          <span class="badge badge-ghost badge-sm">{{ 'budgets.essential' | translate }}</span>
+          <span class="badge badge-sm badge-soft gap-1 bg-sky-500/15 text-sky-700 dark:text-sky-300 border-0">
+            <i class="fas fa-star" aria-hidden="true"></i>{{ 'budgets.essential' | translate }}
+          </span>
         }
-        <span class="badge badge-outline badge-sm" [title]="(c.origin === 'myEvents' ? 'budgets.originMyEventsHint' : 'budgets.originMyMoneyHint') | translate">
-          <i class="fas mr-1" [ngClass]="c.origin === 'myEvents' ? 'fa-pen' : 'fa-file-import'" aria-hidden="true"></i>
-          {{ (c.origin === 'myEvents' ? 'budgets.originMyEvents' : 'budgets.originMyMoney') | translate }}
-        </span>
+        <!-- Solo se marca el tope traído de MyMoney: el cargado en my-events es el caso normal -->
+        @if (c.origin !== 'myEvents') {
+          <span class="badge badge-sm badge-soft gap-1 bg-violet-500/15 text-violet-700 dark:text-violet-300 border-0"
+            [title]="'budgets.originMyMoneyHint' | translate">
+            <i class="fas fa-file-import" aria-hidden="true"></i>{{ 'budgets.originMyMoney' | translate }}
+          </span>
+        } @else if (c.myMoneyAmount !== null && c.myMoneyAmount !== c.amount) {
+          <!-- El tope de my-events gana, pero se muestra el de MyMoney para comparar -->
+          <span class="text-xs text-base-content/60" [title]="'budgets.originMyEventsHint' | translate">
+            {{ 'budgets.myMoneyInfo' | translate: { amount: formatCurrency(c.myMoneyAmount) } }}
+          </span>
+        }
       }
     </div>
     <span class="text-sm tabular-nums text-base-content/80 whitespace-nowrap">

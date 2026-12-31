@@ -10,6 +10,7 @@ export interface UserFinancialSettingsEntity {
   debtgreenpercentage: number;
   debtyellowpercentage: number;
   monthlysummaryemail: boolean;
+  weeklyremindersemail?: boolean;
   language: string;
   datecreated: string;
   dateupdated: string;

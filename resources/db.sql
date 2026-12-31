@@ -1778,3 +1778,26 @@ ALTER TABLE importedmovementlinks ADD CONSTRAINT check_importedmovementlinks_sin
     (ignored AND num_nonnulls(savingsinstallmentid, loaninstallmentid, savingsgoalid) = 0)
     OR (NOT ignored AND num_nonnulls(savingsinstallmentid, loaninstallmentid, savingsgoalid) = 1)
 );
+
+-- =====================================================
+-- PARTE 43: AVISOS SEMANALES POR EMAIL (#311)
+-- =====================================================
+-- Los lunes un workflow de GitHub llama a POST /api/jobs/weekly-reminders y cada usuario recibe un solo email
+-- con lo que vence en los próximos 7 días y lo que quedó atrasado. Activado por defecto.
+-- sentreminders guarda qué se avisó para no repetirlo: reminderkey identifica el aviso (p. ej. la cuota y su
+-- vencimiento, o la categoría del presupuesto y el mes). Lo atrasado no se guarda: se recuerda cada semana.
+ALTER TABLE userfinancialsettings ADD COLUMN IF NOT EXISTS weeklyremindersemail BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE TABLE IF NOT EXISTS sentreminders (
+    id SERIAL PRIMARY KEY,
+    userid INT NOT NULL,
+    reminderkey VARCHAR(200) NOT NULL,
+    sentat DATE NOT NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (userid) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT ux_sentreminders_user_key UNIQUE (userid, reminderkey)
+);
+
+ALTER TABLE sentreminders DISABLE ROW LEVEL SECURITY;

@@ -13,5 +13,7 @@ export class UserFinancialSettingsAccessModel {
     // Resumen mensual por email (#263) y su idioma
     public readonly monthlySummaryEmail: boolean,
     public readonly language: string,
+    // Avisos semanales por email (#311)
+    public readonly weeklyRemindersEmail: boolean = true,
   ) {}
 }

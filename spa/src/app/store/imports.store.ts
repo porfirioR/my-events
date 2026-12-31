@@ -271,6 +271,20 @@ export const ImportsStore = signalStore(
       ),
     ),
 
+    // Borra una categoría que ya no se usa (la api rechaza las que tienen movimientos o tope)
+    deleteCategoryMapping: rxMethod<number>(
+      pipe(
+        tap(id => patchState(store, { savingMappingIds: [...store.savingMappingIds(), id] })),
+        mergeMap(id =>
+          importApiService.deleteCategoryMapping(id).pipe(
+            tap(() => patchState(store, { categoryMappings: store.categoryMappings().filter(mapping => mapping.id !== id) })),
+            catchError(() => of(null)),
+            tap(() => patchState(store, { savingMappingIds: store.savingMappingIds().filter(savingId => savingId !== id) })),
+          ),
+        ),
+      ),
+    ),
+
     // ==================== DESCRIPCIONES ====================
 
     saveDescriptionRule: rxMethod<SaveDescriptionRuleParams>(

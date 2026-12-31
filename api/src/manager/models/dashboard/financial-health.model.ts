@@ -21,6 +21,8 @@ export class FinancialSettingsModel {
     // Resumen mensual por email (#263): activado por defecto, en el idioma de la app ('es' | 'en')
     public readonly monthlySummaryEmail: boolean,
     public readonly language: string,
+    // Avisos semanales por email (#311)
+    public readonly weeklyRemindersEmail: boolean = true,
   ) {}
 }
 

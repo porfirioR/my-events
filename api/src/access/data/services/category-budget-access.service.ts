@@ -30,6 +30,16 @@ export class CategoryBudgetAccessService extends BaseAccessService implements IC
     ));
   };
 
+  public deleteByCategory = async (userId: number, categoryExternalId: string): Promise<void> => {
+    const { error } = await this.dbContext
+      .from(TableEnum.CategoryBudgets)
+      .delete()
+      .eq(DatabaseColumns.UserId, userId)
+      .eq('categoryexternalid', categoryExternalId);
+
+    if (error) throw new InternalServerErrorException(error.message);
+  };
+
   public upsert = async (userId: number, rows: CategoryBudgetUpsert[]): Promise<void> => {
     if (rows.length === 0) return;
     const now = new Date().toISOString();

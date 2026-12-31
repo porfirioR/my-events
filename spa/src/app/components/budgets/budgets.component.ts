@@ -56,8 +56,9 @@ export class BudgetsComponent {
   protected statuses = STATUS_ORDER.map(status => ({ status, ...STATUS_VIEW[status] }));
 
   protected isCurrentMonth = computed(() => this.summary()?.month === this.budgetsStore.currentMonth());
-  // La marca de "hoy" solo tiene sentido en el mes en curso
-  protected showPace = computed(() => this.summary()?.state === 'inProgress');
+  // La marca de "hoy" solo tiene sentido en el mes en curso y antes de que termine: al 100 % queda al
+  // final de todas las barras y parece el límite de la barra
+  protected showPace = computed(() => this.summary()?.state === 'inProgress' && (this.summary()?.monthProgress ?? 100) < 100);
 
   private language = toSignal(
     this.translate.onLangChange.pipe(map(event => event.lang), startWith(this.translate.getCurrentLang())),
