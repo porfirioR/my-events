@@ -1049,7 +1049,8 @@
     "Cash flow forecast": "Cash flow forecast",
     "Assets": "Assets",
     "New Asset": "New asset",
-    "Edit Asset": "Edit asset"
+    "Edit Asset": "Edit asset",
+    "My Money Recurring": "My Money · Recurring"
   },
   "travels": {
     "title": "Travels",
@@ -1562,7 +1563,8 @@
     "tabReconciliation": "Review payments",
     "pendingBadge": "{{count}} categories to review",
     "pendingAlert": "{{count}} categories are not reviewed yet: they use the default classification until you confirm them.",
-    "reviewCategories": "Review categories"
+    "reviewCategories": "Review categories",
+    "tabRecurring": "Recurring"
   },
   "myMoneyReconciliation": {
     "previousMonth": "Previous month",
@@ -2253,5 +2255,40 @@
     "extraStartsNote": "This month you pay only your installments; the extra starts in {{month}}.",
     "showAllMonths": "See all months ({{count}})",
     "showLessMonths": "See fewer months"
+  },
+  "myMoneyRecurring": {
+    "title": "Expenses that repeat every month",
+    "titleHelp": "Subscriptions, utilities, gym fees… We find them on our own in what you imported from MyMoney, so you know how much is committed each month and where you could cut back.",
+    "monthlyTotal": "Total per month",
+    "ofIncome": "Of your income",
+    "incomeSentence": "{{percentage}} % of what you earn per month ({{income}}) goes to expenses that repeat.",
+    "hint": "They show up in at least 3 of the last 4 months with a similar amount. Data up to {{date}}. Confirm the ones that are yours and ignore the rest.",
+    "noImports": "You have not imported MyMoney movements yet.",
+    "goToImport": "Import now",
+    "empty": "We did not find expenses that repeat every month. When you import more months from MyMoney you will see them here.",
+    "pendingTitle": "To review",
+    "pendingHint": "Do you pay them every month? Confirm them. If one is not a fixed expense, ignore it and it will not show up again.",
+    "confirmedTitle": "Confirmed",
+    "confirmedTotal": "{{amount}} per month in total",
+    "usualDay": "paid around day {{day}}",
+    "perMonth": "per month",
+    "lastPaid": "Last payment: {{amount}}",
+    "monthsLabel": "Months it was paid",
+    "paid": "paid",
+    "notPaid": "no payment",
+    "increase": "Went up {{percentage}} %: in {{month}} you paid {{amount}}.",
+    "confirm": "Confirm",
+    "rename": "Rename",
+    "ignore": "Ignore",
+    "restore": "Show again",
+    "nameLabel": "Name",
+    "nameHint": "Leave it empty to use the suggested name.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "ignoredToggle": "Ignored ({{count}})",
+    "ignoredTitle": "Ignored",
+    "ignoredHint": "They do not add to the total. If you made a mistake, show them again.",
+    "loadError": "Could not load recurring expenses.",
+    "saveError": "Could not save the change."
   }
 }

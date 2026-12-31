@@ -32,6 +32,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   'mymoney/import': 'myMoney.tabImport',
   'mymoney/categories': 'myMoney.tabCategories',
   'mymoney/reconciliation': 'myMoney.tabReconciliation',
+  'mymoney/recurring': 'myMoney.tabRecurring',
   // Mismo segmento con distinto significado según el módulo
   'accounts/balances': 'accountBalances.title',
   balances: 'dashboard.balances',

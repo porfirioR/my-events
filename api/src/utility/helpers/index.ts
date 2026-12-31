@@ -17,3 +17,4 @@ export { CashFlowForecastHelper } from './cash-flow-forecast.helper';
 export { FrozenFundsHelper } from './frozen-funds.helper';
 export { BudgetHelper } from './budget.helper';
 export { DebtPayoffHelper } from './debt-payoff.helper';
+export { RecurringExpenseHelper } from './recurring-expense.helper';

@@ -108,6 +108,11 @@ export const routes: Routes = [
             title: 'My Money Reconciliation',
             loadComponent: () => import('./components/mymoney-reconciliation/mymoney-reconciliation.component').then((x) => x.MyMoneyReconciliationComponent),
           },
+          {
+            path: 'recurring',
+            title: 'My Money Recurring',
+            loadComponent: () => import('./components/mymoney-recurring/mymoney-recurring.component').then((x) => x.MyMoneyRecurringComponent),
+          },
         ],
       },
       // Rutas anteriores (#230, #231)

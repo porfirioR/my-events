@@ -1049,7 +1049,8 @@
     "Cash flow forecast": "Proyección de lo disponible",
     "Assets": "Bienes",
     "New Asset": "Nuevo bien",
-    "Edit Asset": "Editar bien"
+    "Edit Asset": "Editar bien",
+    "My Money Recurring": "My Money · Recurrentes"
   },
   "travels": {
     "title": "Viajes",
@@ -1562,7 +1563,8 @@
     "tabReconciliation": "Revisar pagos",
     "pendingBadge": "{{count}} categorías a revisar",
     "pendingAlert": "Hay {{count}} categorías sin revisar: usan la clasificación por defecto hasta que las confirmes.",
-    "reviewCategories": "Revisar categorías"
+    "reviewCategories": "Revisar categorías",
+    "tabRecurring": "Recurrentes"
   },
   "myMoneyReconciliation": {
     "previousMonth": "Mes anterior",
@@ -2253,5 +2255,40 @@
     "extraStartsNote": "Este mes pagás solo tus cuotas; el extra empieza en {{month}}.",
     "showAllMonths": "Ver todos los meses ({{count}})",
     "showLessMonths": "Ver menos meses"
+  },
+  "myMoneyRecurring": {
+    "title": "Gastos que se repiten todos los meses",
+    "titleHelp": "Suscripciones, servicios, cuotas del gimnasio… Los encontramos solos en lo que importaste de MyMoney, para que sepas cuánto tenés comprometido cada mes y dónde podrías recortar.",
+    "monthlyTotal": "Total por mes",
+    "ofIncome": "De tu ingreso",
+    "incomeSentence": "Se te va el {{percentage}} % de lo que ganás por mes ({{income}}) en gastos que se repiten.",
+    "hint": "Aparecen en al menos 3 de los últimos 4 meses con un monto parecido. Datos hasta el {{date}}. Confirmá los que son tuyos e ignorá los que no.",
+    "noImports": "Todavía no importaste movimientos de MyMoney.",
+    "goToImport": "Importar ahora",
+    "empty": "No encontramos gastos que se repitan todos los meses. Cuando importes más meses de MyMoney los vas a ver acá.",
+    "pendingTitle": "Para revisar",
+    "pendingHint": "¿Los pagás todos los meses? Confirmalos. Si alguno no es un gasto fijo, ignoralo y no vuelve a aparecer.",
+    "confirmedTitle": "Confirmados",
+    "confirmedTotal": "Suman {{amount}} por mes",
+    "usualDay": "se paga alrededor del día {{day}}",
+    "perMonth": "por mes",
+    "lastPaid": "Último pago: {{amount}}",
+    "monthsLabel": "Meses en que se pagó",
+    "paid": "pagado",
+    "notPaid": "sin pago",
+    "increase": "Subió {{percentage}} %: en {{month}} pagabas {{amount}}.",
+    "confirm": "Confirmar",
+    "rename": "Cambiar nombre",
+    "ignore": "Ignorar",
+    "restore": "Volver a mostrar",
+    "nameLabel": "Nombre",
+    "nameHint": "Dejalo vacío para usar el nombre sugerido.",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "ignoredToggle": "Ignorados ({{count}})",
+    "ignoredTitle": "Ignorados",
+    "ignoredHint": "No suman al total. Si te equivocaste, volvé a mostrarlos.",
+    "loadError": "No se pudieron cargar los gastos recurrentes.",
+    "saveError": "No se pudo guardar el cambio."
   }
 }

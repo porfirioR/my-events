@@ -13,3 +13,4 @@ export { ImportsController } from './imports.controller';
 export { OAuthController } from './oauth.controller';
 export { AssetsController } from './assets.controller';
 export { BudgetsController } from './budgets.controller';
+export { RecurringExpensesController } from './recurring-expenses.controller';
