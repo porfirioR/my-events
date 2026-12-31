@@ -76,6 +76,11 @@ export const BUDGET_TOKENS = {
   MANAGER_SERVICE: Symbol('IBudgetManagerService'),
 } as const;
 
+export const RECURRING_EXPENSE_TOKENS = {
+  ACCESS_SERVICE: Symbol('IRecurringExpenseDecisionAccessService'),
+  MANAGER_SERVICE: Symbol('IRecurringExpenseManagerService'),
+} as const;
+
 // Tareas programadas que dispara el workflow de GitHub (#263)
 export const JOBS_TOKENS = {
   MONTHLY_SUMMARY_MANAGER_SERVICE: Symbol('IMonthlySummaryManagerService'),

@@ -1049,7 +1049,8 @@
     "Cash flow forecast": "Cash flow forecast",
     "Assets": "Assets",
     "New Asset": "New asset",
-    "Edit Asset": "Edit asset"
+    "Edit Asset": "Edit asset",
+    "My Money Recurring": "My Money · Recurring"
   },
   "travels": {
     "title": "Travels",
@@ -1562,7 +1563,8 @@
     "tabReconciliation": "Review payments",
     "pendingBadge": "{{count}} categories to review",
     "pendingAlert": "{{count}} categories are not reviewed yet: they use the default classification until you confirm them.",
-    "reviewCategories": "Review categories"
+    "reviewCategories": "Review categories",
+    "tabRecurring": "Recurring"
   },
   "myMoneyReconciliation": {
     "previousMonth": "Previous month",
@@ -1571,14 +1573,16 @@
     "reconcileAll": "Confirm all ({{count}})",
     "reconcile": "Confirm",
     "undo": "Undo",
-    "hint": "Each My Money transfer to a savings goal or loan is matched with its installment: by the number in the description (\"Aho3 4/12\" → installment 4) or, without a number, by date and amount. Undoing a confirmation does not delete the payment.",
+    "ignore": "Doesn't apply",
+    "ignoreHint": "This transfer doesn't pay any installment: it stops showing as pending. Nothing is deleted or paid, and it can be undone.",
+    "hint": "Each My Money transfer to a savings goal or loan is matched with its installment: by the number in the description (\"Aho3 4/12\" → installment 4) or, without a number, by date and amount. If a transfer doesn't pay any installment, mark it as \"Doesn't apply\". Undoing a confirmation does not delete the payment.",
     "applyResult": "{{reconciled}} confirmed, {{paid}} installments marked as paid.",
     "applyFailed": "{{count}} could not be confirmed:",
     "loadError": "The payments to review could not be loaded.",
     "rowsTitle": "My Money transfers of the month",
     "noRows": "There are no transfers to savings goals or loans this month. Did you import this month?",
     "installment": "Installment {{number}}",
-    "installments": "Installments {{from}}–{{to}}",
+    "installments": "{{count}} installments: {{numbers}}",
     "due": "due {{date}}",
     "amountDiffers": "The amount differs from the installment ({{installment}}).",
     "dateDiffers": "The installment with that number is due far from this date: the numbering in My Money and my-events does not match.",
@@ -1592,7 +1596,8 @@
       "matched": "To confirm",
       "paidOnlyInMyMoney": "Paid only in My Money",
       "unmatched": "No installment",
-      "noInstallments": "No installments (free contribution)"
+      "noInstallments": "No installments (free contribution)",
+      "ignored": "Doesn't apply"
     },
     "payoutsTitle": "Savings withdrawals",
     "payoutsHint": "Each My Money withdrawal is matched with the savings goal payout in my-events: same amount and up to 3 days apart.",
@@ -2250,5 +2255,40 @@
     "extraStartsNote": "This month you pay only your installments; the extra starts in {{month}}.",
     "showAllMonths": "See all months ({{count}})",
     "showLessMonths": "See fewer months"
+  },
+  "myMoneyRecurring": {
+    "title": "Expenses that repeat every month",
+    "titleHelp": "Subscriptions, utilities, gym fees… We find them on our own in what you imported from MyMoney, so you know how much is committed each month and where you could cut back.",
+    "monthlyTotal": "Total per month",
+    "ofIncome": "Of your income",
+    "incomeSentence": "{{percentage}} % of what you earn per month ({{income}}) goes to expenses that repeat.",
+    "hint": "They show up in at least 3 of the last 4 months with a similar amount. Data up to {{date}}. Confirm the ones that are yours and ignore the rest.",
+    "noImports": "You have not imported MyMoney movements yet.",
+    "goToImport": "Import now",
+    "empty": "We did not find expenses that repeat every month. When you import more months from MyMoney you will see them here.",
+    "pendingTitle": "To review",
+    "pendingHint": "Do you pay them every month? Confirm them. If one is not a fixed expense, ignore it and it will not show up again.",
+    "confirmedTitle": "Confirmed",
+    "confirmedTotal": "{{amount}} per month in total",
+    "usualDay": "paid around day {{day}}",
+    "perMonth": "per month",
+    "lastPaid": "Last payment: {{amount}}",
+    "monthsLabel": "Months it was paid",
+    "paid": "paid",
+    "notPaid": "no payment",
+    "increase": "Went up {{percentage}} %: in {{month}} you paid {{amount}}.",
+    "confirm": "Confirm",
+    "rename": "Rename",
+    "ignore": "Ignore",
+    "restore": "Show again",
+    "nameLabel": "Name",
+    "nameHint": "Leave it empty to use the suggested name.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "ignoredToggle": "Ignored ({{count}})",
+    "ignoredTitle": "Ignored",
+    "ignoredHint": "They do not add to the total. If you made a mistake, show them again.",
+    "loadError": "Could not load recurring expenses.",
+    "saveError": "Could not save the change."
   }
 }

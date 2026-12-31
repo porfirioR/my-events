@@ -26,7 +26,7 @@
       "type": "chrome",
       "request": "launch",
       "name": "Debug Frontend (SPA)",
-      "url": "http://localhost:4200",
+      "url": "http://localhost:4300",
       "webRoot": "${workspaceFolder}/spa/src"
     }
   ],

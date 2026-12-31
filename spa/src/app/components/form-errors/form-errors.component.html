@@ -1,4 +1,4 @@
-@if (ngControl.control?.touched || ngControl.control?.dirty) {
+@if ((ngControl.control?.touched || ngControl.control?.dirty) && ngControl.control?.errors) {
   <footer class="mt-2 mb-1">
     @if (ngControl.control?.errors; as error) {
       <span class="label-text-alt text-error text-sm flex items-center gap-1">

@@ -1743,3 +1743,38 @@ CREATE TABLE IF NOT EXISTS categorybudgets (
 );
 
 ALTER TABLE categorybudgets DISABLE ROW LEVEL SECURITY;
+
+-- =====================================================
+-- PARTE 41: GASTOS RECURRENTES DETECTADOS EN MYMONEY (#312)
+-- =====================================================
+-- Los gastos recurrentes se detectan al vuelo a partir de importedmovements; acá solo se guarda lo que el
+-- usuario decidió sobre cada uno. recurringkey = id de la categoría de MyMoney | descripción normalizada.
+--   status 0 = sin decidir (solo se le cambió el nombre), 1 = confirmado, 2 = ignorado (no vuelve a aparecer).
+--   name = nombre elegido por el usuario (NULL = el sugerido).
+CREATE TABLE IF NOT EXISTS recurringexpensedecisions (
+    id SERIAL PRIMARY KEY,
+    userid INT NOT NULL,
+    recurringkey VARCHAR(600) NOT NULL,
+    status SMALLINT NOT NULL DEFAULT 0 CHECK (status IN (0, 1, 2)),
+    name VARCHAR(100) NULL,
+
+    datecreated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dateupdated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (userid) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT ux_recurringexpensedecisions_user_key UNIQUE (userid, recurringkey)
+);
+
+ALTER TABLE recurringexpensedecisions DISABLE ROW LEVEL SECURITY;
+
+-- =====================================================
+-- PARTE 42: TRANSFERENCIAS DE MYMONEY QUE NO CORRESPONDEN A NINGUNA CUOTA
+-- =====================================================
+-- En la conciliación, el usuario puede marcar una transferencia como "No corresponde": deja de proponerse
+-- y de contar como pendiente. Se guarda como un vínculo sin cuota ni ahorro (ignored = TRUE); Deshacer lo borra.
+ALTER TABLE importedmovementlinks ADD COLUMN IF NOT EXISTS ignored BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE importedmovementlinks DROP CONSTRAINT IF EXISTS check_importedmovementlinks_single_installment;
+ALTER TABLE importedmovementlinks ADD CONSTRAINT check_importedmovementlinks_single_installment CHECK (
+    (ignored AND num_nonnulls(savingsinstallmentid, loaninstallmentid, savingsgoalid) = 0)
+    OR (NOT ignored AND num_nonnulls(savingsinstallmentid, loaninstallmentid, savingsgoalid) = 1)
+);

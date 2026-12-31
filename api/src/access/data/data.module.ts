@@ -10,7 +10,7 @@ import { CollaboratorAccessService } from './services/collaborator-access.servic
 import { CollaboratorMatchRequestAccessService } from './services/collaborator-match-request-access.service';
 import { PaymentAccessService } from './services/payment-access.service';
 import { UserAccessService } from './services/user-access.service';
-import { ACCOUNT_TOKENS, ASSET_TOKENS, BUDGET_TOKENS, DASHBOARD_TOKENS, FINANCIAL_INSTITUTION_TOKENS, IMPORT_TOKENS, LOAN_TOKENS, OAUTH_TOKENS, SAVINGS_TOKENS, TRAVEL_TOKENS } from '../../utility/constants/injection-tokens.const';
+import { ACCOUNT_TOKENS, ASSET_TOKENS, BUDGET_TOKENS, DASHBOARD_TOKENS, FINANCIAL_INSTITUTION_TOKENS, IMPORT_TOKENS, LOAN_TOKENS, OAUTH_TOKENS, RECURRING_EXPENSE_TOKENS, SAVINGS_TOKENS, TRAVEL_TOKENS } from '../../utility/constants/injection-tokens.const';
 import { SavingsInstallmentAccessService } from './services/savings-installment-access.service';
 import { SavingsDepositAccessService } from './services/savings-deposit-access.service';
 import { LoanAccessService } from './services/loan-access.service';
@@ -31,6 +31,7 @@ import { OAuthAuthorizationCodeAccessService } from './services/oauth-authorizat
 import { OAuthGrantAccessService } from './services/oauth-grant-access.service';
 import { AssetAccessService } from './services/asset-access.service';
 import { CategoryBudgetAccessService } from './services/category-budget-access.service';
+import { RecurringExpenseDecisionAccessService } from './services/recurring-expense-decision-access.service';
 
 @Module({
   imports: [
@@ -133,6 +134,11 @@ import { CategoryBudgetAccessService } from './services/category-budget-access.s
     {
       provide: BUDGET_TOKENS.ACCESS_SERVICE,
       useExisting: CategoryBudgetAccessService,
+    },
+    RecurringExpenseDecisionAccessService,
+    {
+      provide: RECURRING_EXPENSE_TOKENS.ACCESS_SERVICE,
+      useExisting: RecurringExpenseDecisionAccessService,
     },
     UserFinancialSettingsAccessService,
     {
@@ -276,6 +282,7 @@ import { CategoryBudgetAccessService } from './services/category-budget-access.s
     OAUTH_TOKENS.GRANT_ACCESS_SERVICE,
     ASSET_TOKENS.ACCESS_SERVICE,
     BUDGET_TOKENS.ACCESS_SERVICE,
+    RECURRING_EXPENSE_TOKENS.ACCESS_SERVICE,
   ],
 })
 export class DataModule {}

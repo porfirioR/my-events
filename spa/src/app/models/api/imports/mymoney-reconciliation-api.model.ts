@@ -1,6 +1,6 @@
 // Conciliación de transferencias con cuotas (#233)
 
-export type MyMoneyReconciliationStatus = 'reconciled' | 'matched' | 'paidOnlyInMyMoney' | 'unmatched' | 'noInstallments';
+export type MyMoneyReconciliationStatus = 'reconciled' | 'matched' | 'paidOnlyInMyMoney' | 'unmatched' | 'noInstallments' | 'ignored';
 export type MyMoneyReconciliationTargetKind = 'savings' | 'loan';
 
 export interface MyMoneyReconciliationInstallmentApiModel {

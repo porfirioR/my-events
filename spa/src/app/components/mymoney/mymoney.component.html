@@ -37,6 +37,10 @@
         [attr.aria-selected]="reconciliationTab.isActive">
         <i class="fas fa-scale-balanced mr-2" aria-hidden="true"></i>{{ 'myMoney.tabReconciliation' | translate }}
       </a>
+      <a role="tab" class="tab" routerLink="recurring" routerLinkActive="tab-active" #recurringTab="routerLinkActive"
+        [attr.aria-selected]="recurringTab.isActive">
+        <i class="fas fa-repeat mr-2" aria-hidden="true"></i>{{ 'myMoney.tabRecurring' | translate }}
+      </a>
     </nav>
   </article>
 

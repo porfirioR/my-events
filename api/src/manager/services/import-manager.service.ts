@@ -175,7 +175,8 @@ export class ImportManagerService {
       data,
     );
 
-    const linkedMovementIds = new Set(links.map(link => link.importedMovementId));
+    // Lo marcado como "No corresponde" no es una conciliación: no hay nada que avisar si cambia
+    const linkedMovementIds = new Set(links.filter(link => !link.ignored).map(link => link.importedMovementId));
     const existingById = new Map(existing.map(movement => [movement.id, movement]));
     const toRef = (movement: Pick<ImportedMovementAccessModel, 'date' | 'amount' | 'note'>) =>
       ({ date: movement.date, amount: movement.amount, note: movement.note });

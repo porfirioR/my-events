@@ -103,12 +103,18 @@
             <span class="badge badge-soft badge-sm md:w-44 justify-center" [ngClass]="statusBadges[row.status]">
               {{ ('myMoneyReconciliation.status.' + row.status) | translate }}
             </span>
-            <span class="md:w-28 md:text-right">
+            <span class="md:w-60 flex flex-wrap md:justify-end gap-1">
+              @if (isIgnorable(row)) {
+                <button type="button" class="btn btn-sm btn-ghost" (click)="ignore(row)" [disabled]="isApplying()"
+                  [title]="'myMoneyReconciliation.ignoreHint' | translate">
+                  {{ 'myMoneyReconciliation.ignore' | translate }}
+                </button>
+              }
               @if (isReconcilable(row)) {
                 <button type="button" class="btn btn-sm btn-primary btn-outline" (click)="reconcileRow(row)" [disabled]="isApplying()">
                   {{ 'myMoneyReconciliation.reconcile' | translate }}
                 </button>
-              } @else if (row.status === 'reconciled') {
+              } @else if (isUndoable(row)) {
                 <button type="button" class="btn btn-sm btn-ghost" (click)="unreconcile(row)" [disabled]="isApplying()">
                   {{ 'myMoneyReconciliation.undo' | translate }}
                 </button>

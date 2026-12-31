@@ -1,6 +1,7 @@
 {
   "scripts": {
-    "start:both": "concurrently -n spa,api -c cyan,green \"node scripts/start-spa.js\" \"cd ./api && npm run start:debug -- --preserveWatchOutput\""
+    "start:both": "concurrently -n spa,api -c cyan,green \"node scripts/start-spa.js\" \"cd ./api && npm run start:debug -- --preserveWatchOutput\"",
+    "build:both": "concurrently -n spa,api -c cyan,green --kill-others-on-fail \"cd ./spa && npm run build\" \"cd ./api && npm run build\""
   },
   "dependencies": {
     "concurrently": "^8.2.2"

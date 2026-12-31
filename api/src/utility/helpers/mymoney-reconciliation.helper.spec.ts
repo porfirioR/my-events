@@ -205,6 +205,25 @@ describe('MyMoneyReconciliationHelper', () => {
       expect(report.rows[0].installments.map(i => i.id)).toEqual([11]);
     });
 
+    it('does not propose installments for a movement marked as not corresponding, and leaves them free for others', () => {
+      const report = reconcile(
+        [
+          { ...movement(1, '2026-09-02', 350000, 'Aho3 4/12', aho3), ignored: true },
+          movement(2, '2026-09-03', 350000, 'Aho3', aho3),
+        ],
+        [aho3],
+        [installment(11, aho3, 4, '2026-09-05', 350000, 2, '2026-09-03')],
+      );
+      expect(report.rows.map(r => r.status)).toEqual(['ignored', 'matched']);
+      expect(report.rows[0].installments).toEqual([]);
+      expect(report.rows[1].installments.map(i => i.id)).toEqual([11]);
+    });
+
+    it('marks as not corresponding a movement that had no installment', () => {
+      const report = reconcile([{ ...movement(1, '2026-09-07', 100000, 'Ña 9', aho3), ignored: true }], [aho3], []);
+      expect(report.rows[0].status).toBe('ignored');
+    });
+
     it('only uses the movement direction that pays an installment', () => {
       const report = reconcile(
         [
