@@ -4,7 +4,7 @@ import { DashboardManagerService } from './dashboard-manager.service';
 import { IConfigurationAccessService } from '../../access/contract/configurations';
 import { TransactionManagerService } from './transaction.manager.service';
 import { TravelManagerService } from './travel-manager.service';
-import { AccountType, MaturityEventType, NetWorthItemType, NetWorthLiquidity, ProgressionType } from '../../utility/enums';
+import { AccountType, AssetType, AssetValuationMethod, CashFlowEventType, MaturityEventType, NetWorthItemType, NetWorthLiquidity, ProgressionType } from '../../utility/enums';
 import { SavingsOverviewGoalModel, SavingsOverviewInstallmentModel, SavingsOverviewModel, SavingsOverviewTotalModel } from '../models/dashboard/savings-overview.model';
 import { AccountOverviewModel, AccountsOverviewModel, AccountsOverviewTotalModel } from '../models/dashboard/accounts-overview.model';
 import { MonthlyCashflowCategoryModel, MonthlyCashflowModel, MonthlyCashflowTotalsModel } from '../models/dashboard/monthly-cashflow.model';
@@ -13,6 +13,18 @@ import { NetWorthHistoryCurrencyModel, NetWorthHistoryModel, NetWorthHistoryPoin
 import { MaturityCalendarModel, MaturityEventModel, MaturityMonthModel } from '../models/dashboard/maturity-calendar.model';
 import { DebtsLoanModel, DebtsOverviewModel } from '../models/dashboard/debts-overview.model';
 import { FinancialHealthModel, HealthIndicatorModel, HealthThresholdsModel } from '../models/dashboard/financial-health.model';
+import { CashFlowEventModel, CashFlowForecastModel, CashFlowMonthModel } from '../models/dashboard/cash-flow-forecast.model';
+import { AssetModel } from '../models/assets';
+import { BudgetCategoryModel, BudgetSummaryModel } from '../models/budgets';
+import { PayoffPlanExcludedLoanModel, PayoffPlanLoanModel, PayoffPlanModel, PayoffPlanMonthModel, PayoffPlanMonthPaymentModel, PayoffPlanStrategyLoanModel, PayoffPlanStrategyModel } from '../models/loans';
+import { RecurringExpenseModel, RecurringExpensesSummaryModel } from '../models/recurring-expenses';
+import { YearInReviewResult } from '../../utility/helpers/year-in-review.helper';
+import { AssetManagerService } from './asset-manager.service';
+import { BudgetManagerService } from './budget-manager.service';
+import { LoanManagerService } from './loan-manager.service';
+import { RecurringExpenseManagerService } from './recurring-expense-manager.service';
+import { WeeklyRemindersData, WeeklyRemindersManagerService } from './weekly-reminders-manager.service';
+import { YearInReviewManagerService } from './year-in-review-manager.service';
 
 const URL = 'http://localhost/api/mcp';
 const HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
@@ -119,9 +131,79 @@ const cashflow = new MonthlyCashflowModel(
   ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'], monthTotals(7800000, 4200000),
 );
 
+// ==================== Fase 7 (#314) ====================
+
+const forecast = new CashFlowForecastModel(
+  4, 'imported', '2027-01-01', '2026-12-01', true, n('3000000'), 8000000, 6000000, 3000000, 6, 3,
+  [
+    new CashFlowMonthModel('2027-01', 3000000, 8000000, 6000000, 900000, 500000, 0, 3600000, 1.2, 'bad',
+      [new CashFlowEventModel('2027-01-05', CashFlowEventType.LoanPayment, 'Préstamo auto', n('900000'))]),
+    new CashFlowMonthModel('2027-02', 3600000, 8000000, 6000000, 900000, 500000, 3000000, 7200000, 2.4, 'bad',
+      [new CashFlowEventModel('2027-02-15', CashFlowEventType.SavingsMaturity, 'CDA', 3000000)]),
+  ],
+  '2027-01', 3600000, null, 1, 90000,
+);
+
+const assetList = [
+  new AssetModel(1, 4, 'Auto', AssetType.Vehicle, '2024-03-01', n('120000000'), AssetValuationMethod.Depreciation, null, 10, null, null, 'Patente ABC', n('90000000'), -30000000),
+  new AssetModel(2, 4, 'Moto', AssetType.Vehicle, '2022-01-01', 15000000, AssetValuationMethod.Manual, 8000000, null, '2026-10-01', 9000000, null, 0, -6000000),
+];
+
+const budget = new BudgetSummaryModel('2027-01', 4, 'inProgress', '2027-01-01', 3, 500000, n('700000'), 100000, 800000, 0, 1, 'bad', [
+  new BudgetCategoryModel('c1', 'Comida', true, 500000, 'myEvents', null, n('700000'), -200000, 140, 'bad', 450000),
+  new BudgetCategoryModel('c2', 'Salidas', false, null, null, null, 0, null, null, null, 300000),
+  new BudgetCategoryModel('c3', 'Ropa', false, null, null, null, 100000, null, null, null, null),
+]);
+
+const strategy = (name: 'current' | 'avalanche', debtFreeMonth: string, interest: number, saved: number) => new PayoffPlanStrategyModel(
+  name, debtFreeMonth, 9, interest, 5000000 + interest, saved, name === 'current' ? 0 : 2, '2027-05', [
+    new PayoffPlanStrategyLoanModel(32, 'Préstamo auto', '2027-09', interest - 100000),
+    new PayoffPlanStrategyLoanModel(33, 'Tarjeta', '2027-03', 100000),
+  ], '2027-02',
+  [new PayoffPlanMonthModel('2027-02', 1200000, [new PayoffPlanMonthPaymentModel(33, n('700000'), false), new PayoffPlanMonthPaymentModel(32, 500000, false)])],
+);
+const payoffPlan = new PayoffPlanModel(4, [4, 2], 500000,
+  [new PayoffPlanLoanModel(32, 'Préstamo auto', n('4000000'), 20, 500000, '2027-09'), new PayoffPlanLoanModel(33, 'Tarjeta', 1000000, 45, 200000, '2027-06')],
+  [new PayoffPlanExcludedLoanModel(34, 'Ueno', 'overdue', 4700000, 1, 646071)],
+  [strategy('current', '2027-09', 900000, 0), strategy('avalanche', '2027-07', 700000, 200000)],
+);
+
+const recurring = new RecurringExpensesSummaryModel(4, '2026-12-28', ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'], 300000, 80000, 1, 8000000, 3.8,
+  [
+    new RecurringExpenseModel('k1', 'c9', 'Servicios', 'Netflix', null, 'confirmed', n('80000'), 85000, '2026-12-10', 10, ['2026-10', '2026-11', '2026-12'],
+      { percentage: 6.3, previousAmount: 80000, previousMonth: '2026-11' }),
+    new RecurringExpenseModel('k2', 'c8', 'Deporte', '', 'Gimnasio', 'pending', 220000, 220000, '2026-12-05', 5, ['2026-10', '2026-11', '2026-12'], null),
+  ],
+  [new RecurringExpenseModel('k3', 'c7', 'Comida', 'Delivery', null, 'ignored', 50000, 50000, '2026-12-01', 1, ['2026-11', '2026-12'], null)],
+);
+
+const reminders: WeeklyRemindersData = {
+  from: '2027-01-01',
+  to: '2027-01-07',
+  installments: [{ key: 'loan:32:2027-01-05', name: 'Préstamo auto', counterpartName: 'Banco Uno', dueDate: '2027-01-05', amount: 90000, overdueCount: 1, overdueAmount: n('90000') }],
+  collections: [],
+  maturities: [{ key: 'maturity:1:50:2027-01-03', date: '2027-01-03', type: MaturityEventType.SavingsMaturity, name: 'CDA', amount: 3000000 }],
+  overdueMaturities: [],
+  overBudget: [{ key: 'budget:c1:2027-01', name: 'Comida', spent: 700000, budget: 500000 }],
+  forecast: null,
+  staleBalances: { key: 'balances:2027-01', lastUpdate: '2026-11-20' },
+};
+
+const yearReview: YearInReviewResult = {
+  year: 2026,
+  inProgress: false,
+  lastMonth: '2026-12',
+  netWorth: { startMonth: '2025-12', start: 20000000, endMonth: '2026-12', end: 26000000, change: 6000000, changePercentage: 30, bestMonth: { month: '2026-11', change: 2000000 }, worstMonth: null, partial: false },
+  savings: null,
+  debts: null,
+  spending: null,
+  health: null,
+};
+
 const ALL_TOOLS = [
   'whoami', 'get_net_worth', 'get_net_worth_history', 'get_upcoming_maturities', 'get_debts', 'get_financial_health',
   'get_savings_goals', 'get_accounts', 'get_monthly_summary', 'get_shared_balances',
+  'get_cash_flow_forecast', 'get_assets', 'get_budgets', 'get_debt_payoff_plan', 'get_recurring_expenses', 'get_reminders', 'get_year_in_review',
 ];
 
 describe('McpManagerService', () => {
@@ -137,6 +219,7 @@ describe('McpManagerService', () => {
     getSavingsOverview: jest.fn().mockResolvedValue(savings),
     getAccountsOverview: jest.fn().mockResolvedValue(accounts),
     getMonthlyCashflow: jest.fn().mockResolvedValue(cashflow),
+    getCashFlowForecast: jest.fn().mockResolvedValue(forecast),
     upsertFinancialSettings: jest.fn(),
   };
   const configuration = {
@@ -163,12 +246,24 @@ describe('McpManagerService', () => {
       ],
     }]),
   };
+  const assetManager = { getAll: jest.fn().mockResolvedValue(assetList), create: jest.fn() };
+  const budgetManager = { getSummary: jest.fn().mockResolvedValue(budget), save: jest.fn() };
+  const loanManager = { getPayoffPlan: jest.fn().mockResolvedValue(payoffPlan) };
+  const recurringManager = { getSummary: jest.fn().mockResolvedValue(recurring), save: jest.fn() };
+  const remindersManager = { getReminders: jest.fn().mockResolvedValue(reminders), sendAll: jest.fn() };
+  const yearInReviewManager = { getYearInReview: jest.fn().mockResolvedValue(yearReview), sendAll: jest.fn() };
   const service = new McpManagerService(
     userManager,
     dashboard as unknown as DashboardManagerService,
     configuration as unknown as IConfigurationAccessService,
     transactions as unknown as TransactionManagerService,
     travels as unknown as TravelManagerService,
+    assetManager as unknown as AssetManagerService,
+    budgetManager as unknown as BudgetManagerService,
+    loanManager as unknown as LoanManagerService,
+    recurringManager as unknown as RecurringExpenseManagerService,
+    remindersManager as unknown as WeeklyRemindersManagerService,
+    yearInReviewManager as unknown as YearInReviewManagerService,
   );
   const user = { id: 10, email: 'ana@test.com' };
 
@@ -230,6 +325,11 @@ describe('McpManagerService', () => {
     }
 
     expect(dashboard.upsertFinancialSettings).not.toHaveBeenCalled();
+    expect(assetManager.create).not.toHaveBeenCalled();
+    expect(budgetManager.save).not.toHaveBeenCalled();
+    expect(recurringManager.save).not.toHaveBeenCalled();
+    expect(remindersManager.sendAll).not.toHaveBeenCalled();
+    expect(yearInReviewManager.sendAll).not.toHaveBeenCalled();
   });
 
   // ==================== whoami ====================
@@ -444,13 +544,143 @@ describe('McpManagerService', () => {
 
   it('publica el prompt de revisión mensual y lo arma con el mes pedido', async () => {
     const { prompts } = (await call(rpc(3, 'prompts/list'))).body.result;
-    expect(prompts.map((p: { name: string }) => p.name)).toEqual(['revision_mensual']);
+    expect(prompts.map((p: { name: string }) => p.name)).toEqual(['revision_mensual', 'resumen_anual']);
 
     const { messages } = (await call(rpc(4, 'prompts/get', { name: 'revision_mensual', arguments: { month: '2026-11' } }))).body.result;
     expect(messages[0].role).toBe('user');
     expect(messages[0].content.text).toContain('get_monthly_summary (month: 2026-11)');
     expect(messages[0].content.text).toContain('get_savings_goals');
+    expect(messages[0].content.text).toContain('get_budgets (month: 2026-11)');
+    expect(messages[0].content.text).toContain('get_cash_flow_forecast');
+    expect(messages[0].content.text).toContain('get_reminders');
   });
+  it('publica el prompt de resumen anual y lo arma con el año pedido', async () => {
+    const { messages } = (await call(rpc(4, 'prompts/get', { name: 'resumen_anual', arguments: { year: '2026' } }))).body.result;
+
+    expect(messages[0].content.text).toContain('get_year_in_review (year: 2026)');
+  });
+
+  // ==================== Planificación y proyección (#314) ====================
+
+  it('get_cash_flow_forecast pasa months y devuelve los meses con eventos en texto', async () => {
+    const result = await callTool('get_cash_flow_forecast', { months: 6 });
+
+    expect(dashboard.getCashFlowForecast).toHaveBeenCalledWith(10, expect.stringMatching(DATE_KEY), 6);
+    const data = result.structuredContent;
+    expect(data).toMatchObject({ currency: 'PYG', source: 'imported', staleBalances: true, openingBalance: 3000000, lowest: { month: '2027-01', balance: 3600000 } });
+    expect(data.months[0].events[0]).toEqual({ date: '2027-01-05', type: 'loan_payment', name: 'Préstamo auto', amount: 900000 });
+    expect(data.months[1].events[0].type).toBe('savings_maturity');
+    expect(data.overdueDebt).toEqual({ count: 1, amount: 90000 });
+  });
+
+  it('get_assets suma solo los bienes que todavía tiene y muestra los vendidos aparte', async () => {
+    const result = await callTool('get_assets');
+
+    expect(assetManager.getAll).toHaveBeenCalledWith(10, expect.stringMatching(DATE_KEY));
+    const data = result.structuredContent;
+    expect(data.totals).toEqual([{ currency: 'PYG', value: 90000000, purchasePrice: 120000000 }]);
+    expect(data.assets).toEqual([expect.objectContaining({ name: 'Auto', type: 'vehicle', valuation: 'depreciation', value: 90000000, valueChange: -30000000 })]);
+    expect(data.sold).toEqual([expect.objectContaining({ name: 'Moto', soldDate: '2026-10-01', salePrice: 9000000, value: 0 })]);
+    expect(JSON.stringify(data)).not.toContain('"id"');
+  });
+
+  it('get_budgets pasa el mes y deja afuera las categorías sin tope ni gasto', async () => {
+    const result = await callTool('get_budgets', { month: '2027-01' });
+
+    expect(budgetManager.getSummary).toHaveBeenCalledWith(10, expect.stringMatching(DATE_KEY), '2027-01');
+    const data = result.structuredContent;
+    expect(data).toMatchObject({ month: '2027-01', currency: 'PYG', state: 'inProgress', overBudgetCount: 1, status: 'bad' });
+    expect(data.totals.spentInBudgetedCategories).toBe(700000);
+    expect(data.categories.map((c: { name: string }) => c.name)).toEqual(['Comida', 'Ropa']);
+    expect(data.categories[0]).toMatchObject({ budget: 500000, budgetSource: 'myEvents', spent: 700000, remaining: -200000, status: 'bad', suggestedBudget: 450000 });
+  });
+
+  it('get_budgets rechaza un mes con formato inválido', async () => {
+    const result = await callTool('get_budgets', { month: '2027-13' });
+
+    expect(result?.isError ?? true).toBe(true);
+    expect(budgetManager.getSummary).not.toHaveBeenCalled();
+  });
+
+  it('get_debt_payoff_plan traduce la moneda ISO, pasa el extra y nombra los préstamos en el cronograma', async () => {
+    const result = await callTool('get_debt_payoff_plan', { extra: 500000, currency: 'USD' });
+
+    expect(loanManager.getPayoffPlan).toHaveBeenCalledWith(10, expect.stringMatching(DATE_KEY), 500000, 2);
+    const data = result.structuredContent;
+    expect(data.currenciesWithDebt).toEqual(['PYG', 'USD']);
+    expect(data.excluded).toEqual([{ name: 'Ueno', reason: 'overdue', balance: 4700000, overdueCount: 1, overdueAmount: 646071 }]);
+    const avalanche = data.strategies.find((s: { strategy: string }) => s.strategy === 'avalanche');
+    expect(avalanche).toMatchObject({ debtFreeMonth: '2027-07', interestSaved: 200000, monthsSaved: 2 });
+    expect(avalanche.payoffOrder.map((l: { name: string }) => l.name)).toEqual(['Tarjeta', 'Préstamo auto']);
+    expect(avalanche.nextMonths[0].payments[0]).toEqual({ loan: 'Tarjeta', amount: 700000, paidOff: false });
+    expect(JSON.stringify(data)).not.toContain('loanId');
+  });
+
+  it('get_debt_payoff_plan sin argumentos simula sin extra y con la moneda por defecto', async () => {
+    await callTool('get_debt_payoff_plan');
+
+    expect(loanManager.getPayoffPlan).toHaveBeenCalledWith(10, expect.stringMatching(DATE_KEY), 0, undefined);
+  });
+
+  it('get_debt_payoff_plan con una moneda que no existe devuelve error sin consultar', async () => {
+    const result = await callTool('get_debt_payoff_plan', { currency: 'EUR' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('EUR');
+    expect(loanManager.getPayoffPlan).not.toHaveBeenCalled();
+  });
+
+  it('get_recurring_expenses devuelve los recurrentes con su nombre y solo cuenta los ignorados', async () => {
+    const result = await callTool('get_recurring_expenses');
+
+    expect(recurringManager.getSummary).toHaveBeenCalledWith(10, expect.stringMatching(DATE_KEY));
+    const data = result.structuredContent;
+    expect(data).toMatchObject({ currency: 'PYG', monthlyTotal: 300000, pendingReviewCount: 1, incomePercentage: 3.8, ignoredCount: 1 });
+    expect(data.items.map((i: { name: string }) => i.name)).toEqual(['Netflix', 'Gimnasio']);
+    expect(data.items[0]).toMatchObject({ status: 'confirmed', averageAmount: 80000, monthsSeen: 3, increase: { percentage: 6.3, previousAmount: 80000, previousMonth: '2026-11' } });
+    expect(JSON.stringify(data)).not.toContain('Delivery');
+  });
+
+  it('get_reminders devuelve lo de la semana y lo atrasado sin las claves internas', async () => {
+    const result = await callTool('get_reminders');
+
+    expect(remindersManager.getReminders).toHaveBeenCalledWith(10, expect.stringMatching(DATE_KEY));
+    const data = result.structuredContent;
+    expect(data).toMatchObject({ from: '2027-01-01', to: '2027-01-07', currency: 'PYG', isEmpty: false });
+    expect(data.installmentsToPay).toEqual([{ name: 'Préstamo auto', counterpart: 'Banco Uno', dueDate: '2027-01-05', amount: 90000, overdueCount: 1, overdueAmount: 90000 }]);
+    expect(data.maturities[0]).toEqual({ date: '2027-01-03', type: 'savings_maturity', name: 'CDA', amount: 3000000 });
+    expect(data.overBudget).toEqual([{ category: 'Comida', spent: 700000, budget: 500000 }]);
+    expect(data.staleBalances).toEqual({ lastUpdate: '2026-11-20' });
+    expect(JSON.stringify(data)).not.toContain('key');
+  });
+
+  it('get_reminders sin nada pendiente avisa con isEmpty', async () => {
+    remindersManager.getReminders.mockResolvedValueOnce({
+      ...reminders, installments: [], maturities: [], overBudget: [], staleBalances: null,
+    });
+
+    const result = await callTool('get_reminders');
+
+    expect(result.structuredContent.isEmpty).toBe(true);
+  });
+
+  it('get_year_in_review sin año usa el último año terminado', async () => {
+    const result = await callTool('get_year_in_review');
+
+    const [, year, today] = yearInReviewManager.getYearInReview.mock.calls[0];
+    expect(year).toBe(Number(today.substring(0, 4)) - 1);
+    expect(yearInReviewManager.getYearInReview).toHaveBeenCalledWith(10, year, expect.stringMatching(DATE_KEY));
+    expect(result.structuredContent).toMatchObject({ currency: 'PYG', year: 2026, inProgress: false, netWorth: { change: 6000000 } });
+  });
+
+  it('get_year_in_review rechaza un año futuro sin consultar', async () => {
+    const result = await callTool('get_year_in_review', { year: 2999 });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('2999');
+    expect(yearInReviewManager.getYearInReview).not.toHaveBeenCalled();
+  });
+
 
   // ==================== Errores ====================
 

@@ -20,6 +20,9 @@ import { MonthlySummaryResultModel, MonthlySummaryRunModel } from '../models/job
 import { DebtsLoanModel } from '../models/dashboard/debts-overview.model';
 import { MaturityEventModel } from '../models/dashboard/maturity-calendar.model';
 
+// Los avisos de la semana sin los datos del email (idioma, nombre y link)
+export type WeeklyRemindersData = Omit<WeeklyRemindersInput, 'language' | 'userName' | 'appUrl'>;
+
 // Como el resumen mensual, solo guaraníes por ahora
 const REMINDER_CURRENCY_ID = 4;
 // La semana del aviso: hoy y los 6 días siguientes
@@ -85,7 +88,16 @@ export class WeeklyRemindersManagerService {
     return new MonthlySummaryRunModel(today, dryRun, results);
   };
 
-  private buildInput = async (userId: number, userName: string, language: SummaryLanguage, today: string): Promise<WeeklyRemindersInput> => {
+  private buildInput = async (userId: number, userName: string, language: SummaryLanguage, today: string): Promise<WeeklyRemindersInput> => ({
+    ...(await this.getReminders(userId, today)),
+    language,
+    userName,
+    appUrl: this.configService.get<string>(SPA_URL) ?? '',
+  });
+
+  // Lo que hay para avisar esta semana, sin filtrar lo ya avisado ni registrar nada: lo usa también el conector
+  // de Claude (#314), que tiene que ver todo lo pendiente aunque ya haya salido en un email
+  public getReminders = async (userId: number, today: string): Promise<WeeklyRemindersData> => {
     const from = today;
     const to = this.shiftDays(today, WEEK_DAYS - 1);
     const month = today.substring(0, 7);
@@ -137,9 +149,6 @@ export class WeeklyRemindersManagerService {
     return {
       from,
       to,
-      language,
-      userName,
-      appUrl: this.configService.get<string>(SPA_URL) ?? '',
       installments: toLoans(debts.borrowed),
       collections: toLoans(debts.lent),
       maturities: calendar.months.flatMap(m => m.events).filter(e => isSavingsEvent(e) && inWeek(e.date)).map(toMaturity),

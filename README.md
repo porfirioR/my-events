@@ -6,14 +6,18 @@ Personal finance web app: shared expenses with other people, travels, savings, l
 
 | Module | What it does |
 | --- | --- |
-| **Dashboard** | Net worth (assets − debts) by currency, liquidity and institution, its month-by-month history, and a summary of every module. |
+| **Dashboard** | Net worth (assets − debts) by currency, liquidity and institution, its month-by-month history, and a summary of every module. Money held at an intervened institution is shown apart and does not count. |
+| **Cash flow forecast** | Available money month by month for the next 12 months, from today's balances, income, spending, installments and maturities, colored by your cushion thresholds. |
+| **Assets** | Vehicles and real estate in your net worth, valued by hand or with a yearly depreciation. |
 | **Financial health** | Emergency fund in months, savings rate and share of income committed to debt payments, with your own thresholds. Uses your MyMoney data when it is imported. |
 | **Accounts** | Checking, savings accounts and cash, with a monthly balance per account. Collecting or paying an installment can update the account balance. |
 | **Savings Goals** | Installment goals (fixed, ascending, descending, random), free form, scheduled savings, fixed deposits, CDAs, mutual funds and rotating savings (rueda), with payouts, partial withdrawals and actual vs. estimated yield. |
-| **Loans** | Money you borrowed and money you lent, with amortization schedule, payments and early payoff. |
+| **Loans** | Money you borrowed and money you lent, with amortization schedule, payments and early payoff. A payoff planner compares paying an extra amount with the avalanche and snowball strategies. |
 | **Maturities and debts** | A 12-month calendar of what matures or gets paid out, and an overview of what you owe and what you are owed. |
 | **MyMoney import** | Monthly import of the MyMoney export (idempotent), category mapping (consumption, transfer, income, refund) and reconciliation of transfers with savings and loan installments. |
-| **Monthly summary email** | On the 1st of each month, an optional email with last month's net worth, indicators and pending items. |
+| **Budgets and recurring expenses** | A monthly limit per MyMoney category with what is left, and the expenses that repeat every month (subscriptions, services) detected from the import. |
+| **Emails** | On the 1st of each month, last month's net worth, indicators and pending items; on Mondays, what is due that week and what is overdue; on January 2nd, the year in review. Each one can be turned off. |
+| **Year in review** | How the year went: net worth, savings, debts, spending and indicators (`/year-in-review/:year`). |
 | **Transactions** | Expenses shared with collaborators: who paid, how it is split, reimbursements and what is still pending. |
 | **Collaborators** | People you share expenses with; they can be linked to a real user through invitations and match requests. |
 | **Travels** | Trips with several members, operations in any currency, card charges in local currency, approvals, balances per currency, categories and attachments. |
@@ -93,9 +97,16 @@ The local API uses the Supabase database in `api/.env`. If that is the productio
 | `get_accounts` | "How much do I have in each account?", "Which accounts did I not update?" |
 | `get_monthly_summary` | "How much did I spend in November and on what?", "Did I spend more than last month?" (needs the MyMoney import) |
 | `get_shared_balances` | "Who owes me money?", "How much do I owe Juan?", "How do the trip accounts stand?" |
+| `get_cash_flow_forecast` | "How much will I have in March?", "Will my money last this year?", "Which will be my worst month?" |
+| `get_assets` | "How much is my car worth today?", "How much did it depreciate?" |
+| `get_budgets` | "Did I go over budget on food?", "Which categories am I overspending on?" |
+| `get_debt_payoff_plan` | "Which debt should I pay first?", "If I pay 500,000 more a month, when am I debt-free?" |
+| `get_recurring_expenses` | "What fixed expenses do I have?", "Which subscription went up?" |
+| `get_reminders` | "What do I have to pay this week?", "Is anything overdue?" |
+| `get_year_in_review` | "How did 2026 go?", "How much did my net worth grow last year?" |
 | `whoami` | "Which My Events account am I using?" |
 
-There is also a **`revision_mensual`** prompt: in Claude, pick it from the connector's prompts (the **+** menu in claude.ai, or `/mcp__my-events__revision_mensual` in Claude Code) to get a full monthly review: spending, net worth, indicators, savings, what is due next month and three concrete actions.
+There is also a **`revision_mensual`** prompt: in Claude, pick it from the connector's prompts (the **+** menu in claude.ai, or `/mcp__my-events__revision_mensual` in Claude Code) to get a full monthly review: spending, net worth, indicators, budget, savings, the forecast, what is due next month and three concrete actions. The **`resumen_anual`** prompt (optional year) tells you how the year went: net worth, savings, debts, spending and indicators, with three goals for the next year.
 
 **How it works:** OAuth 2.1 with dynamic client registration and PKCE ([`oauth-manager.service.ts`](api/src/manager/services/oauth-manager.service.ts)), a consent screen in the SPA (`/oauth/consent`) and stateless Streamable HTTP with JSON responses ([`mcp-manager.service.ts`](api/src/manager/services/mcp-manager.service.ts)). Tools reuse the same managers as the dashboard, so the numbers match the app. In production the MCP runs in its own Azure Function App (not behind Static Web Apps, which rewrites the `Authorization` header); locally it is served by the Nest API at `http://localhost:3000/api/mcp` (see [Test it locally](#test-it-locally)).
 
@@ -172,6 +183,8 @@ npm run start:both       # SPA on http://localhost:4200 + API in debug mode
 | `azure-static-web-apps-*.yml` | Builds and deploys the SPA and the API to Azure Static Web Apps. |
 | `mcp-function.yml` | Builds the API and deploys the Claude connector to its Function App (`MCP_FUNCTION_APP_NAME` variable, `AZURE_MCP_FUNCTION_PUBLISH_PROFILE` secret). |
 | `monthly-summary.yml` | Runs on the 1st at 09:00 (Paraguay) and calls `POST /jobs/monthly-summary` (`API_BASE_URL` and `JOBS_SECRET` secrets). It can be run by hand in dry-run mode. |
+| `weekly-reminders.yml` | Runs on Mondays at 08:00 (Paraguay) and calls `POST /jobs/weekly-reminders`, with the same secrets. |
+| `year-in-review.yml` | Runs on January 2nd at 09:00 (Paraguay) and calls `POST /jobs/year-in-review` for the previous year, with the same secrets. |
 
 ## Project structure
 
@@ -198,3 +211,4 @@ Work is tracked in GitHub issues grouped by epics and phases:
 - **Phases 1–4 (done):** net worth foundations, accounts and balances, dashboard MVP, maturities, debts, history chart and financial health indicators.
 - **Phase 5 (done):** MyMoney integration: import, category mapping, reconciliation and imported consumption in indicators.
 - **Phase 6 (done):** Claude connector: MCP endpoint, OAuth 2.1 server and consent screen, connected apps management (#291), savings, accounts, monthly summary and shared balances tools (#300), rate limits and call logs (#292), and plain-language texts with help tips and a glossary (#301).
+- **Phase 7 (done):** planning and forecasting: cash flow forecast (#307), assets (#308), frozen funds (#316), budgets (#309), debt payoff planner (#310), recurring expenses (#312), weekly reminders (#311), year in review (#313) and their Claude tools (#314).

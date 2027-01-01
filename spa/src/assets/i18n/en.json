@@ -1880,7 +1880,7 @@
     "title": "Connect to my-events",
     "subtitle": "{{client}} wants to access your my-events account.",
     "permissionsTitle": "It will be able to:",
-    "permissionRead": "See your net worth, accounts, savings, maturities, loans, indicators, spending by category and balances with collaborators.",
+    "permissionRead": "See your net worth, accounts, assets, savings, maturities, loans, indicators, spending by category, budget, recurring expenses, forecast, reminders, year in review and balances with collaborators.",
     "readOnly": "Read only: it cannot create, change or delete anything.",
     "returnTo": "When you allow, you go back to {{host}}.",
     "allow": "Allow",

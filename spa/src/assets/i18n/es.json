@@ -1880,7 +1880,7 @@
     "title": "Conectar con my-events",
     "subtitle": "{{client}} quiere acceder a tu cuenta de my-events.",
     "permissionsTitle": "Va a poder:",
-    "permissionRead": "Ver tu patrimonio, cuentas, ahorros, vencimientos, préstamos, indicadores, gastos por categoría y saldos con colaboradores.",
+    "permissionRead": "Ver tu patrimonio, cuentas, bienes, ahorros, vencimientos, préstamos, indicadores, gastos por categoría, presupuesto, gastos fijos, proyección, avisos, resumen del año y saldos con colaboradores.",
     "readOnly": "Solo lectura: no puede crear, cambiar ni borrar nada.",
     "returnTo": "Al permitir volvés a {{host}}.",
     "allow": "Permitir",

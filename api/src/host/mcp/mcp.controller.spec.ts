@@ -40,7 +40,19 @@ const oauthManager = new OAuthManagerService(store.clientAccess, store.codeAcces
     {
       provide: MCP_TOKENS.MANAGER_SERVICE,
       // Las tools del dashboard se prueban en mcp-manager.service.spec; acá alcanza con whoami
-      useFactory: () => new McpManagerService(userManager as unknown as UserManagerService, {} as never, {} as never, {} as never, {} as never),
+      useFactory: () => new McpManagerService(
+        userManager as unknown as UserManagerService,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      ),
     },
     { provide: OAUTH_TOKENS.MANAGER_SERVICE, useValue: oauthManager },
   ],

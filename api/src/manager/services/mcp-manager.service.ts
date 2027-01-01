@@ -7,8 +7,25 @@ import { DashboardManagerService } from './dashboard-manager.service';
 import { CurrencyCodes, McpDashboardFormatter, SharedBalancesData } from './mcp-dashboard.formatter';
 import { TransactionManagerService } from './transaction.manager.service';
 import { TravelManagerService } from './travel-manager.service';
+import { AssetManagerService } from './asset-manager.service';
+import { BudgetManagerService } from './budget-manager.service';
+import { LoanManagerService } from './loan-manager.service';
+import { RecurringExpenseManagerService } from './recurring-expense-manager.service';
+import { WeeklyRemindersManagerService } from './weekly-reminders-manager.service';
+import { YearInReviewManagerService } from './year-in-review-manager.service';
+import { McpPlanningFormatter } from './mcp-planning.formatter';
 import { IConfigurationAccessService } from '../../access/contract/configurations';
-import { DASHBOARD_TOKENS, SAVINGS_TOKENS, TRANSACTION_TOKENS, TRAVEL_TOKENS } from '../../utility/constants/injection-tokens.const';
+import {
+  ASSET_TOKENS,
+  BUDGET_TOKENS,
+  DASHBOARD_TOKENS,
+  JOBS_TOKENS,
+  LOAN_TOKENS,
+  RECURRING_EXPENSE_TOKENS,
+  SAVINGS_TOKENS,
+  TRANSACTION_TOKENS,
+  TRAVEL_TOKENS,
+} from '../../utility/constants/injection-tokens.const';
 
 export interface McpUser {
   id: number;
@@ -21,6 +38,11 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 // Los montos van en la moneda indicada (código ISO), sin separadores; PYG no tiene decimales
 // Los gastos compartidos (transactions) no guardan moneda: la app los muestra en guaraníes
 const SHARED_EXPENSES_CURRENCY_ID = 4;
+
+// Avisos y resumen del año son solo en guaraníes, como el email semanal y la pantalla Tu año
+const GUARANI_CURRENCY_ID = 4;
+
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const AMOUNTS_NOTE = 'Montos agrupados por moneda (código ISO, ej. PYG, USD); nunca se suman monedas distintas.';
 
@@ -39,6 +61,18 @@ export class McpManagerService {
     private readonly transactionManagerService: TransactionManagerService,
     @Inject(TRAVEL_TOKENS.MANAGER_SERVICE)
     private readonly travelManagerService: TravelManagerService,
+    @Inject(ASSET_TOKENS.MANAGER_SERVICE)
+    private readonly assetManagerService: AssetManagerService,
+    @Inject(BUDGET_TOKENS.MANAGER_SERVICE)
+    private readonly budgetManagerService: BudgetManagerService,
+    @Inject(LOAN_TOKENS.MANAGER_SERVICE)
+    private readonly loanManagerService: LoanManagerService,
+    @Inject(RECURRING_EXPENSE_TOKENS.MANAGER_SERVICE)
+    private readonly recurringExpenseManagerService: RecurringExpenseManagerService,
+    @Inject(JOBS_TOKENS.WEEKLY_REMINDERS_MANAGER_SERVICE)
+    private readonly weeklyRemindersManagerService: WeeklyRemindersManagerService,
+    @Inject(JOBS_TOKENS.YEAR_IN_REVIEW_MANAGER_SERVICE)
+    private readonly yearInReviewManagerService: YearInReviewManagerService,
   ) {}
 
   public handle = async (user: McpUser, request: Request, parsedBody: unknown): Promise<Response> => {
@@ -59,7 +93,7 @@ export class McpManagerService {
   };
 
   private createServer = (user: McpUser): McpServer => {
-    const server = new McpServer({ name: 'my-events', version: '1.2.0' });
+    const server = new McpServer({ name: 'my-events', version: '1.3.0' });
 
     server.registerTool(
       'whoami',
@@ -132,7 +166,7 @@ export class McpManagerService {
           'Ejemplos: "¿qué vence este mes?", "¿cuándo cobro mi plazo fijo?", "¿qué plata me entra en marzo?".',
         ].join(' '),
         inputSchema: {
-          month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe('Mes puntual en formato YYYY-MM, dentro de los próximos 12 meses.'),
+          month: z.string().regex(MONTH_REGEX).optional().describe('Mes puntual en formato YYYY-MM, dentro de los próximos 12 meses.'),
         },
         annotations: READ_ONLY,
       },
@@ -254,7 +288,7 @@ export class McpManagerService {
           'Ejemplos: "¿cuánto gasté en noviembre y en qué?", "¿gasté más que el mes pasado?", "¿cuánto ahorré este mes?", "¿en qué se me va la plata?".',
         ].join(' '),
         inputSchema: {
-          month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()
+          month: z.string().regex(MONTH_REGEX).optional()
             .describe('Mes en formato YYYY-MM. Por defecto, el último mes terminado con movimientos importados.'),
         },
         annotations: READ_ONLY,
@@ -287,15 +321,191 @@ export class McpManagerService {
       },
     );
 
+    // ==================== PLANIFICACIÓN Y PROYECCIÓN (#314) ====================
+
+    server.registerTool(
+      'get_cash_flow_forecast',
+      {
+        title: 'Proyección de lo disponible',
+        description: [
+          'Proyección mes a mes de la plata disponible (solo guaraníes), desde el saldo de las cuentas de hoy:',
+          'cada mes suma ingresos (income) y entradas (inflows: vencimientos de ahorros, cobros de ruedas y de préstamos otorgados) y resta gastos (spending),',
+          'cuotas de préstamos (debtPayments) y aportes a ahorros bloqueados (savingsContributions). closing es lo disponible al cierre del mes.',
+          'status por mes según los meses de colchón del usuario (good / warning / bad); firstNegativeMonth = primer mes en que no alcanza.',
+          'events explica cada movimiento puntual. source: imported = ingreso y gasto promedio de MyMoney; manual = del perfil; none = solo cuotas y vencimientos.',
+          'Si staleBalances es true, el saldo de partida es de un mes anterior: sugerí actualizar los saldos. overdueDebt son cuotas vencidas sin pagar que no se proyectan.',
+          'Ejemplos: "¿cuánto voy a tener en marzo?", "¿me alcanza la plata este año?", "¿cuál va a ser mi peor mes?".',
+        ].join(' '),
+        inputSchema: {
+          months: z.number().int().min(1).max(24).optional().describe('Cantidad de meses a proyectar (1 a 24; por defecto 12).'),
+        },
+        annotations: READ_ONLY,
+      },
+      async ({ months }) => {
+        const [model, codes] = await Promise.all([
+          this.dashboardManagerService.getCashFlowForecast(user.id, McpDashboardFormatter.today(), months),
+          this.getCurrencyCodes(),
+        ]);
+        return this.result(McpPlanningFormatter.cashFlowForecast(model, codes));
+      },
+    );
+
+    server.registerTool(
+      'get_assets',
+      {
+        title: 'Bienes (auto, casa)',
+        description: [
+          'Bienes no financieros del usuario (vehicle = auto o moto, real_estate = casa, departamento o terreno, other) con su valor de hoy, que suma al patrimonio.',
+          'valuation: manual = valor estimado que carga el usuario; depreciation = se deprecia un % anual desde la compra.',
+          'valueChange = valor de hoy menos el precio de compra (negativo si perdió valor). sold son los vendidos, que ya no suman.',
+          'Valen, pero no son plata disponible: no cuentan para la liquidez ni para la proyección.',
+          AMOUNTS_NOTE,
+          'Ejemplos: "¿cuánto vale mi auto hoy?", "¿cuánto se depreció?", "¿qué bienes tengo?".',
+        ].join(' '),
+        annotations: READ_ONLY,
+      },
+      async () => {
+        const [assets, codes] = await Promise.all([this.assetManagerService.getAll(user.id, McpDashboardFormatter.today()), this.getCurrencyCodes()]);
+        return this.result(McpPlanningFormatter.assets(assets, codes));
+      },
+    );
+
+    server.registerTool(
+      'get_budgets',
+      {
+        title: 'Presupuesto del mes',
+        description: [
+          'Presupuesto por categoría de MyMoney (solo guaraníes): tope del mes (budget), cuánto se gastó (spent), cuánto queda (remaining) y % usado.',
+          'status: good = dentro del tope, warning = cerca, bad = se pasó. budgetSource: myEvents = tope cargado en la app; myMoney = el de MyMoney.',
+          'suggestedBudget = promedio de los meses anteriores, útil para proponer un tope a las categorías sin presupuesto.',
+          'state: inProgress = mes actual (monthProgressPercentage dice cuánto del mes pasó: compará el % gastado con eso);',
+          'partial = faltan movimientos de los últimos días; empty = no hay datos importados.',
+          'Ejemplos: "¿me pasé del presupuesto en comida?", "¿en qué categorías me estoy pasando?", "¿cuánto me queda para salidas este mes?".',
+        ].join(' '),
+        inputSchema: {
+          month: z.string().regex(MONTH_REGEX).optional().describe('Mes en formato YYYY-MM (por defecto, el actual).'),
+        },
+        annotations: READ_ONLY,
+      },
+      async ({ month }) => {
+        const [model, codes] = await Promise.all([
+          this.budgetManagerService.getSummary(user.id, McpDashboardFormatter.today(), month),
+          this.getCurrencyCodes(),
+        ]);
+        return this.result(McpPlanningFormatter.budgets(model, codes));
+      },
+    );
+
+    server.registerTool(
+      'get_debt_payoff_plan',
+      {
+        title: 'Plan para salir de deudas',
+        description: [
+          'Simula cómo terminar de pagar los préstamos que debe el usuario poniendo un monto extra por mes, y compara tres estrategias:',
+          'current = como viene pagando (sin extra); avalanche = el extra va primero a la deuda con más interés (paga menos interés);',
+          'snowball = el extra va primero a la deuda más chica (cierra deudas antes). Cuando una deuda termina, su cuota se suma al extra.',
+          'Por estrategia: debtFreeMonth (mes libre de deudas), totalInterest, interestSaved y monthsSaved contra current, payoffOrder y los primeros meses de pagos.',
+          'Es solo una simulación: no cambia nada. excluded son préstamos con cuotas atrasadas o sin cronograma, que no se simulan.',
+          'Una moneda por vez (por defecto la de más deuda; currenciesWithDebt dice cuáles hay).',
+          'Ejemplos: "¿qué deuda conviene pagar primero?", "si pongo 500.000 más por mes, ¿cuándo termino de pagar?", "¿cuánto ahorro en intereses?".',
+        ].join(' '),
+        inputSchema: {
+          extra: z.number().min(0).optional().describe('Monto extra por mes además de las cuotas (por defecto 0), en la moneda de la simulación.'),
+          currency: z.string().regex(/^[A-Z]{3}$/).optional().describe('Código ISO de la moneda a simular, ej. PYG o USD (por defecto, la de más deuda).'),
+        },
+        annotations: READ_ONLY,
+      },
+      async ({ extra, currency }) => {
+        const codes = await this.getCurrencyCodes();
+        const currencyId = currency ? [...codes.entries()].find(([, code]) => code === currency)?.[0] : undefined;
+        if (currency && currencyId === undefined) return this.error(`La moneda ${currency} no existe en my-events.`);
+        const model = await this.loanManagerService.getPayoffPlan(user.id, McpDashboardFormatter.today(), extra ?? 0, currencyId);
+        return this.result(McpPlanningFormatter.debtPayoffPlan(model, codes));
+      },
+    );
+
+    server.registerTool(
+      'get_recurring_expenses',
+      {
+        title: 'Gastos fijos que se repiten',
+        description: [
+          'Gastos que se repiten todos los meses (suscripciones, servicios, cuotas de gimnasio, etc.), detectados en lo importado de MyMoney (solo guaraníes):',
+          'aparecen en al menos 3 de los últimos 4 meses con montos parecidos. status: confirmed = el usuario lo confirmó; pending = falta que lo revise.',
+          'monthlyTotal = lo que suman por mes; incomePercentage = qué parte del ingreso habitual se llevan. increase = el último pago subió respecto del anterior.',
+          'Ejemplos: "¿qué gastos fijos tengo?", "¿cuánto se me va en suscripciones?", "¿qué servicio subió de precio?".',
+        ].join(' '),
+        annotations: READ_ONLY,
+      },
+      async () => {
+        const [model, codes] = await Promise.all([
+          this.recurringExpenseManagerService.getSummary(user.id, McpDashboardFormatter.today()),
+          this.getCurrencyCodes(),
+        ]);
+        return this.result(McpPlanningFormatter.recurringExpenses(model, codes));
+      },
+    );
+
+    server.registerTool(
+      'get_reminders',
+      {
+        title: 'Avisos de la semana',
+        description: [
+          'Lo mismo que el aviso semanal por email (solo guaraníes), para los próximos 7 días (from / to) más lo atrasado:',
+          'installmentsToPay = cuotas de préstamos a pagar; collections = cuotas a cobrar de préstamos otorgados; maturities = ahorros que vencen o ruedas que se cobran;',
+          'overdueMaturities = ahorros vencidos sin cobrar; overBudget = categorías que pasaron el tope del mes; forecastAlert = primer mes proyectado en rojo;',
+          'staleBalances = saldos de cuentas sin actualizar hace más de un mes. Muestra todo lo pendiente, aunque ya se haya avisado por email.',
+          'Si isEmpty es true, no hay nada para avisar.',
+          'Ejemplos: "¿qué tengo que pagar esta semana?", "¿tengo algo atrasado?", "¿hay algo que tenga que hacer?".',
+        ].join(' '),
+        annotations: READ_ONLY,
+      },
+      async () => {
+        const [data, codes] = await Promise.all([
+          this.weeklyRemindersManagerService.getReminders(user.id, McpDashboardFormatter.today()),
+          this.getCurrencyCodes(),
+        ]);
+        return this.result(McpPlanningFormatter.reminders(data, GUARANI_CURRENCY_ID, codes));
+      },
+    );
+
+    server.registerTool(
+      'get_year_in_review',
+      {
+        title: 'Resumen del año',
+        description: [
+          'Resumen de un año (solo guaraníes), como la pantalla Tu año: patrimonio de diciembre a diciembre con el mejor y el peor mes (netWorth),',
+          'aportes, retiros y cobros de ahorros con lo ganado (savings), cuotas pagadas y cuánto bajó la deuda (debts),',
+          'gasto total, categorías principales y comparación con el año anterior (spending), y cómo terminaron los indicadores (health).',
+          'inProgress = el año todavía no terminó (los números van hasta hoy). netWorth.partial = empezó a cargar saldos durante el año.',
+          'Una sección en null significa que no hay datos para ese año.',
+          'Ejemplos: "¿cómo me fue en 2026?", "¿cuánto creció mi patrimonio el año pasado?", "¿cuánto gasté en todo el año?".',
+        ].join(' '),
+        inputSchema: {
+          year: z.number().int().min(2000).optional().describe('Año a resumir, ej. 2026 (por defecto, el último año terminado). No acepta años futuros.'),
+        },
+        annotations: READ_ONLY,
+      },
+      async ({ year }) => {
+        const today = McpDashboardFormatter.today();
+        const currentYear = Number(today.substring(0, 4));
+        if (year !== undefined && year > currentYear) return this.error(`El año ${year} todavía no empezó: elegí ${currentYear} o uno anterior.`);
+        const [result, codes] = await Promise.all([
+          this.yearInReviewManagerService.getYearInReview(user.id, year ?? currentYear - 1, today),
+          this.getCurrencyCodes(),
+        ]);
+        return this.result(McpPlanningFormatter.yearInReview(result, GUARANI_CURRENCY_ID, codes));
+      },
+    );
+
     // ==================== PROMPTS ====================
 
     server.registerPrompt(
       'revision_mensual',
       {
         title: 'Revisión mensual de mis finanzas',
-        description: 'Arma una revisión del mes con patrimonio, salud financiera, gastos, ahorros y lo que vence el mes que viene.',
+        description: 'Arma una revisión del mes con patrimonio, salud financiera, gastos, presupuesto, ahorros, proyección y lo que vence el mes que viene.',
         argsSchema: {
-          month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().describe('Mes a revisar en formato YYYY-MM (por defecto, el último mes importado).'),
+          month: z.string().regex(MONTH_REGEX).optional().describe('Mes a revisar en formato YYYY-MM (por defecto, el último mes importado).'),
         },
       },
       ({ month }) => ({
@@ -309,9 +519,38 @@ export class McpManagerService {
               '2. Patrimonio con get_net_worth y get_net_worth_history (3 meses): cuánto tengo, cuánto está disponible hoy y cómo viene.',
               '3. Indicadores con get_financial_health: explicá cada uno en una frase y qué mejorar si alguno está en warning o bad.',
               '4. Ahorros con get_savings_goals: avance y cuotas atrasadas.',
-              '5. Lo que vence o hay que pagar el mes que viene con get_upcoming_maturities y get_debts.',
-              '6. Pendientes: cuentas desactualizadas (get_accounts) y quién me debe (get_shared_balances).',
+              `5. Presupuesto con get_budgets${month ? ` (month: ${month})` : ''}: categorías que se pasaron del tope y cuánto.`,
+              '6. Lo que viene: get_reminders (esta semana y lo atrasado), get_upcoming_maturities y get_debts para el mes que viene,',
+              '   y get_cash_flow_forecast (3 meses) para saber si alcanza la plata; si algún mes queda en rojo, decilo primero.',
+              '7. Pendientes: cuentas desactualizadas (get_accounts) y quién me debe (get_shared_balances).',
               'Cerrá con 3 acciones concretas para el próximo mes. Mostrá los montos con separador de miles y su moneda; nunca sumes monedas distintas.',
+            ].join('\n'),
+          },
+        }],
+      }),
+    );
+
+    server.registerPrompt(
+      'resumen_anual',
+      {
+        title: 'Resumen de mi año',
+        description: 'Cuenta cómo te fue en el año: patrimonio, ahorro, deudas, gastos e indicadores, con lo mejor del año y qué mejorar.',
+        argsSchema: {
+          year: z.string().regex(/^\d{4}$/).optional().describe('Año a resumir, ej. 2026 (por defecto, el último año terminado).'),
+        },
+      },
+      ({ year }) => ({
+        messages: [{
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: [
+              `Contame cómo me fue en ${year ? `el año ${year}` : 'el último año'} con my-events, en español y en lenguaje simple (sin jerga contable).`,
+              `1. Usá get_year_in_review${year ? ` (year: ${year})` : ''}. Si inProgress es true, aclarale que el año todavía no terminó.`,
+              '2. Patrimonio: de cuánto a cuánto pasó, el mejor mes y el más flojo. Si partial es true, explicá que empezó a cargar saldos en el año.',
+              '3. Ahorro (aportes, cobros y lo ganado), deudas (cuánto pagó y cuánto bajó) y gastos (total, en qué se fue y contra el año anterior).',
+              '4. Cómo terminaron los indicadores de salud financiera.',
+              'Cerrá con lo mejor del año y 3 metas concretas para el año que viene. Mostrá los montos con separador de miles y su moneda.',
             ].join('\n'),
           },
         }],
@@ -363,6 +602,12 @@ export class McpManagerService {
     const currencies = await this.configurationAccessService.getCurrencies();
     return new Map(currencies.map(c => [c.id, c.currencyCode]));
   };
+
+  // Error que Claude puede leer y explicar (ej. un año futuro), sin cortar la conversación
+  private error = (message: string) => ({
+    content: [{ type: 'text' as const, text: message }],
+    isError: true,
+  });
 
   // JSON compacto en el texto (lo que lee el modelo) y el mismo objeto como structuredContent
   private result = (data: object) => ({
